@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de USBrain</title>
+<link rel="icon" href="logo.png">
+<style>
+  :root { --bg:#1c1e21; --side:#141618; --panel:#262a2f; --line:#353a41; --text:#eceae6; --mute:#a3a8ae; --accent:#29b6f6; --ok:#6bbf73; --warn:#e0b94f; --bad:#e06b5f; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:16px; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.65 system-ui, "Segoe UI", sans-serif; display:flex; min-height:100vh; }
+  a { color:var(--accent); }
+  nav { width:250px; flex:none; background:var(--side); border-right:1px solid var(--line); padding:16px 12px; position:sticky; top:0; height:100vh; overflow:auto; }
+  nav .brand { display:flex; align-items:center; gap:8px; margin:0 4px 14px; }
+  nav .brand img { height:36px; mix-blend-mode:lighten; }
+  nav input { width:100%; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:7px 9px; color:var(--text); font:inherit; margin-bottom:10px; }
+  nav input:focus-visible, a:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  nav ol { list-style:none; margin:0; padding:0; }
+  nav li a { display:block; padding:5px 8px; border-radius:7px; color:var(--text); text-decoration:none; font-size:14px; }
+  nav li a:hover { background:var(--panel); }
+  nav li.sub a { padding-left:22px; color:var(--mute); font-size:13px; }
+  main { flex:1; min-width:0; padding:28px clamp(16px, 4vw, 48px) 80px; max-width:900px; }
+  header.hero { text-align:center; margin-bottom:28px; }
+  header.hero img { width:min(420px, 80%); mix-blend-mode:lighten; }
+  header.hero p { color:var(--mute); margin:6px 0 0; }
+  h2 { font-size:22px; margin:42px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h3 { font-size:17px; margin:26px 0 6px; color:var(--accent); }
+  p, li { color:#d9d7d3; }
+  code, kbd { font-family:ui-monospace, Consolas, monospace; font-size:13px; background:#111; border:1px solid var(--line); border-radius:5px; padding:1px 5px; }
+  kbd { border-bottom-width:2px; }
+  .steps { counter-reset:s; list-style:none; padding:0; }
+  .steps li { counter-increment:s; position:relative; padding:10px 12px 10px 48px; margin:8px 0; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .steps li::before { content:counter(s); position:absolute; left:12px; top:10px; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#06222f; font-weight:700; display:grid; place-items:center; font-size:13px; }
+  .note, .warn, .tip { border-left:4px solid var(--accent); background:var(--panel); border-radius:8px; padding:10px 14px; margin:14px 0; }
+  .warn { border-left-color:var(--warn); }
+  .tip { border-left-color:var(--ok); }
+  .note b:first-child, .warn b:first-child, .tip b:first-child { display:block; margin-bottom:2px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; background:var(--side); }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; border:1px solid var(--line); background:#111; white-space:nowrap; }
+  details { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 14px; margin:8px 0; }
+  details[open] { padding-bottom:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  .tree { background:#111; border:1px solid var(--line); border-radius:10px; padding:12px 16px; font:13px/1.6 ui-monospace, Consolas, monospace; white-space:pre; overflow:auto; }
+  .hidden { display:none !important; }
+  #noresults { color:var(--mute); }
+  footer { margin-top:50px; color:var(--mute); font-size:13px; text-align:center; }
+  @media (max-width:760px) { body { display:block; } nav { position:static; width:auto; height:auto; } }
+</style>
+</head>
+<body>
+<nav aria-label="Índice del manual">
+  <div class="brand"><img src="logo.png" alt=""><strong>Manual</strong></div>
+  <input id="q" type="search" placeholder="Buscar en el manual…" aria-label="Buscar en el manual">
+  <ol id="toc">
+    <li><a href="#empezar">Empezar</a></li>
+    <li><a href="#modelos">Modelos</a></li>
+    <li class="sub"><a href="#que-modelo">¿Qué modelo uso?</a></li>
+    <li class="sub"><a href="#descargar">Descargar modelos ⬇️</a></li>
+    <li class="sub"><a href="#pc">Modelos del PC 📂</a></li>
+    <li class="sub"><a href="#online">Servicios online ☁️</a></li>
+    <li class="sub"><a href="#claude">Claude Code 🧩</a></li>
+    <li><a href="#chatear">Chatear</a></li>
+    <li class="sub"><a href="#buscar">Buscar en el historial</a></li>
+    <li class="sub"><a href="#dictado">Dictar por voz 🎤</a></li>
+    <li class="sub"><a href="#voz">Leer en voz alta 🔊</a></li>
+    <li class="sub"><a href="#exportar">Exportar un chat</a></li>
+    <li class="sub"><a href="#comparar">Comparar modelos 🔄</a></li>
+    <li class="sub"><a href="#razonar">Razonar y esfuerzo</a></li>
+    <li class="sub"><a href="#plantillas">Plantillas 📝</a></li>
+    <li class="sub"><a href="#perfiles">Perfiles</a></li>
+    <li class="sub"><a href="#adjuntar">Adjuntar archivos 📎</a></li>
+    <li class="sub"><a href="#imagenes">Crear imágenes 🎨</a></li>
+    <li><a href="#memoria">Memoria y compactar 🗜️</a></li>
+    <li><a href="#proyectos">Proyectos 📁</a></li>
+    <li class="sub"><a href="#contexto">Contexto y notas</a></li>
+    <li class="sub"><a href="#cambios">Aprobar cambios</a></li>
+    <li><a href="#terminal">Terminal: usbrain ⌨️</a></li>
+    <li><a href="#privacidad">Privacidad y seguridad</a></li>
+    <li><a href="#problemas">Problemas frecuentes</a></li>
+    <li><a href="#avanzado">Ajustes y archivos</a></li>
+    <li class="sub"><a href="#ajustes">Ajustes ⚙</a></li>
+    <li class="sub"><a href="#copia">Copia de seguridad 💾</a></li>
+    <li class="sub"><a href="#acerca">Acerca de ℹ️</a></li>
+    <li><a href="#limites">Límites de la IA</a></li>
+  </ol>
+</nav>
+
+<main id="content">
+<header class="hero">
+  <img src="wordmark.png" alt="USBrain · Personal AI Suite">
+  <p>Tu suite de IA personal en un pendrive. Funciona en cualquier PC con Windows 10/11, sin instalar nada.</p>
+</header>
+
+<section id="empezar">
+<h2>Empezar</h2>
+<ol class="steps">
+  <li>Abre el pendrive y haz doble clic en <b>USBrain.exe</b>. Verás la pantalla de carga y después se abre el chat en su propia ventana.</li>
+  <li>Arriba, en <b>Modelo</b>, elige uno y pulsa <b>Levantar</b>. Espera al <b>punto verde</b> (verás el porcentaje de carga).</li>
+  <li>Escribe en la caja de abajo y pulsa <kbd>Enter</kbd> (<kbd>Mayús</kbd>+<kbd>Enter</kbd> para saltar de línea). Los chats se guardan solos en el pendrive.</li>
+  <li>Para terminar, <b>cierra la ventana</b>: se apaga todo (el modelo y el servidor).</li>
+</ol>
+<div class="note"><b>La primera carga es lenta</b>Levantar un modelo desde el pendrive tarda <b>2-3 minutos</b> la primera vez (el pendrive lee a unos 35 MB/s). Si lo vuelves a levantar poco después, es casi inmediato. Desde el disco del PC (ver <a href="#pc">Modelos del PC</a>) tarda unos segundos.</div>
+<div class="tip"><b>Atajo</b>Pulsa <kbd>F1</kbd> en USBrain para abrir este manual.</div>
+</section>
+
+<section id="modelos">
+<h2>Modelos</h2>
+<p>En el selector de <b>Modelo</b> aparecen agrupados todos los que puedes usar:</p>
+<table>
+  <tr><th>Grupo</th><th>Qué es</th><th>¿Sale de tu PC?</th></tr>
+  <tr><td><span class="tag">💾 En el pendrive</span></td><td>Modelos locales que van siempre contigo.</td><td>No</td></tr>
+  <tr><td><span class="tag">🖥️ En este PC</span></td><td>Modelos <code>.gguf</code> que tengas en carpetas del ordenador.</td><td>No</td></tr>
+  <tr><td><span class="tag">☁️ Groq, Gemini…</span></td><td>Servicios online gratuitos con clave.</td><td><b>Sí</b></td></tr>
+  <tr><td><span class="tag">🧩 Claude Code</span></td><td>Tu suscripción de Claude, si tienes Claude Code instalado.</td><td><b>Sí</b></td></tr>
+</table>
+<p>Solo puede haber <b>un modelo local</b> cargado a la vez: al levantar otro, el anterior se cierra solo. <b>Cerrar modelo</b> libera la memoria de la gráfica y la RAM. Los modelos online y Claude Code no hay que "levantarlos": se eligen y se usan; si tenías uno local cargado, sigue cargado para volver a él sin esperar.</p>
+
+<h3 id="que-modelo">¿Qué modelo uso?</h3>
+<table>
+  <tr><th>Modelo</th><th>Úsalo para</th></tr>
+  <tr><td><b>Gemma 4</b></td><td>Escribir (LinkedIn, correos, textos), resumir, traducir, conversar. Es la que <b>ve imágenes</b>.</td></tr>
+  <tr><td><b>Nemotron 3.5 Bolt</b></td><td>Pensar: <b>código</b>, lógica, analizar, planificar. Con <b>Razonar</b> activado, lo más difícil.</td></tr>
+  <tr><td><b>☁️ Online</b></td><td>Cuando necesitas más potencia o rapidez y no te importa que el texto salga a internet.</td></tr>
+  <tr><td><b>🧩 Claude</b></td><td>Lo más potente para programar y trabajar en proyectos grandes (usa tu suscripción).</td></tr>
+</table>
+<div class="tip"><b>Regla rápida</b>Escribir o ver imágenes → Gemma. Programar o pensar → Nemotron. Algo muy difícil → Claude o un modelo ☁️.</div>
+
+<h3 id="descargar">Descargar modelos ⬇️</h3>
+<p>Con el botón <b>⬇️</b> junto al selector buscas modelos en <b>Hugging Face</b> (solo los de formato <code>.gguf</code>, que son los que USBrain puede usar). Al abrirlo ves los más descargados; también puedes buscar por nombre: <i>qwen, llama, gemma, mistral…</i></p>
+<p>¿No sabes cuál elegir? Abajo, en <b>📊 Comparativas y rankings</b>, tienes enlaces a webs que comparan modelos: Artificial Analysis (calidad y velocidad), LMArena (votos de usuarios), Aider (programación), lo más popular de Hugging Face y el foro r/LocalLLaMA. Ojo: los rankings miden la versión completa del modelo; las versiones comprimidas que se descargan aquí (Q4…) rinden algo menos.</p>
+<ol class="steps">
+  <li>Elige un modelo de la lista. Verás sus <b>versiones</b>: el mismo modelo comprimido de distintas formas. Más pequeña = más rápida pero algo menos precisa. <b>Q4_K_M</b> suele ser el mejor equilibrio y sale marcada con <b>⭐ Recomendado</b>.</li>
+  <li>Cada versión dice si encaja en tu PC: <b>✅ cabe en la gráfica</b> (rápido), <b>⚠️ parte irá a la RAM</b> (más lento) o <b>❌ demasiado grande</b>.</li>
+  <li>Pulsa <b>💾 Pendrive</b> o <b>🖥️ PC</b> para descargarla. Si no cabe, el botón sale desactivado. En el PC se guarda en la carpeta que añadiste con 📂, ordenada por autor y modelo.</li>
+  <li>Verás el progreso con velocidad y tiempo restante (también en la cabecera, aunque cierres la ventana). Al terminar se comprueba la <b>huella SHA-256</b> y el modelo aparece solo en el selector.</li>
+</ol>
+<p>Si el modelo tiene <b>🖼️ Visión</b>, descárgala también, en el mismo sitio, para que pueda ver imágenes. En <b>Mis modelos</b> puedes borrar los que ya no uses para liberar espacio (pide confirmación y no deja borrar el que está cargado).</p>
+<div class="note"><b>Pendrive o PC</b>En el pendrive queda poco espacio, así que para probar modelos es mejor descargarlos en una carpeta del PC (añádela antes con 📂): cargan en segundos y no hay límite de espacio. Los modelos divididos en varias partes todavía no se pueden descargar desde aquí.</div>
+
+<h3 id="pc">Modelos del PC 📂</h3>
+<p>Con el botón <b>📂</b> junto al selector añades carpetas del ordenador que tengan modelos <code>.gguf</code> (por ejemplo los de LM Studio o los que descargues a mano). Se buscan también en subcarpetas y aparecen en el grupo <b>🖥️ En este PC</b>.</p>
+<ul>
+  <li>Cargan <b>mucho más rápido</b> que desde el pendrive y no ocupan espacio en él.</li>
+  <li>Si el modelo tiene al lado su archivo de visión (<code>mmproj…gguf</code>), USBrain lo detecta y el modelo podrá ver imágenes.</li>
+  <li>La ventana te propone carpetas habituales (LM Studio, Descargas…) si encuentra modelos en ellas.</li>
+  <li>En otro PC, las carpetas que no existan allí simplemente no aparecen.</li>
+  <li>Los modelos de <b>Ollama</b> no sirven directamente (los guarda con nombres cifrados).</li>
+</ul>
+
+<h3 id="online">Servicios online ☁️</h3>
+<p>Con el botón <b>☁️</b> añades servicios con modelos en internet, normalmente mucho más potentes que los locales: <b>Groq, Google Gemini, OpenRouter (modelos gratis), Cerebras, Mistral</b> u otro compatible.</p>
+<ol class="steps">
+  <li>Elige el servicio y pulsa <b>Conseguir clave gratis ↗</b>: te registras en su web (sin tarjeta) y copias la clave.</li>
+  <li>Pégala y pulsa <b>Guardar y probar</b>. USBrain comprueba que funciona y carga la lista de modelos.</li>
+  <li>Sus modelos aparecen en el selector con <b>☁️</b>, y sus respuestas llevan esa marca.</li>
+</ol>
+<div class="warn"><b>Lo online sale de tu PC</b>Algunos servicios gratuitos pueden usar lo que envías para mejorar sus modelos. Si usas un modelo online con un <b>proyecto</b> o con <b>adjuntos</b>, USBrain te pregunta antes de enviar (una vez por chat). Los límites gratuitos cambian a menudo; si llegas al límite verás un aviso.</div>
+
+<h3 id="claude">Claude Code 🧩</h3>
+<p>Si el PC tiene <b>Claude Code</b> instalado, aparece el grupo <b>🧩 Claude Code (tu suscripción)</b> con Fable, Opus, Sonnet y Haiku. Usa tu cuenta: no hace falta ninguna clave. En otro PC sin Claude Code no aparece.</p>
+<ul>
+  <li><b>Esfuerzo</b> (bajo → máximo): cuánto piensa antes de responder. Más esfuerzo = mejores respuestas en cosas difíciles, pero más lento y gasta más de tu suscripción.</li>
+  <li><b>Modo</b> (solo en proyectos): <b>Solo lectura</b> propone sin tocar nada; <b>Editar archivos</b> cambia los archivos directamente.</li>
+  <li>La conversación continúa entre mensajes, y si cambias a Claude a mitad de un chat, le pasa lo hablado antes.</li>
+  <li>Compacta su memoria él solo, así que no verás el medidor de memoria. Todavía no recibe imágenes.</li>
+</ul>
+<div class="warn"><b>Modo "Editar archivos"</b>Claude cambia los archivos <b>sin pasar por la tarjeta de Aceptar/Rechazar</b> (usa sus propias herramientas). En el chat verás lo que lee y edita. Empieza en <b>Solo lectura</b> y usa git o copias de seguridad en tus proyectos.</div>
+</section>
+
+<section id="chatear">
+<h2>Chatear</h2>
+<p>La caja de texto se activa cuando hay un modelo listo. Mientras responde, el botón <b>Enviar</b> pasa a <b>Parar</b>. A la izquierda tienes el historial: <b>+ Nuevo chat</b> para empezar otro, y ✕ para borrar uno.</p>
+<h3 id="buscar">Buscar en el historial 🔍</h3>
+<p>Arriba del historial está la caja <b>🔍 Buscar en los chats</b>. Busca en los títulos y en el texto de todos los mensajes, <b>sin distinguir mayúsculas ni tildes</b> ("cancion" encuentra "Canción"). Verás cada chat con un trozo del texto y la palabra resaltada; al pulsarlo se abre el chat y salta a ese mensaje. Con ✕ o <kbd>Escape</kbd> vuelves a la lista normal.</p>
+
+<h3 id="dictado">Dictar por voz 🎤</h3>
+<p>Pulsa <b>🎤</b> en la caja de texto y habla; el botón se pone rojo con un contador. Vuelve a pulsarlo y en unos segundos el texto aparece donde está el cursor. Lo transcribe <b>Whisper dentro de tu PC</b>: el audio no sale a internet. Se para solo a los 2 minutos.</p>
+<ul>
+  <li>Funciona con los <b>modelos locales</b> (Gemma, Nemotron o los del PC), porque Whisper va dentro del motor local. Con un modelo ☁️ o 🧩 sale en gris; ahí puedes usar el dictado de Windows (<kbd>Win</kbd>+<kbd>H</kbd>), que es online.</li>
+  <li>La primera vez, la ventana te pedirá permiso para usar el micrófono.</li>
+  <li>Whisper está en <code>modelos\whisper\</code> (181 MB). Si lo borras, el botón deja de estar disponible.</li>
+</ul><h3 id="voz">Leer en voz alta 🔊</h3>
+<p>Pasa el ratón por una respuesta de la IA y pulsa <b>🔊</b> para que la lea; pulsa <b>⏹</b> para pararla. Usa las <b>voces de Windows instaladas en el PC</b> (Laura, Helena o Pablo), así que el texto no sale a internet. Se salta los bloques de código y los símbolos de formato. Si un PC no tiene voces en español, se añaden en <i>Configuración de Windows → Hora e idioma → Voz</i>.</p><h3 id="exportar">Exportar un chat 📤</h3>
+<p>Pasa el ratón por un chat del historial y pulsa <b>📤</b>. Puedes guardarlo como:</p>
+<ul>
+  <li><b>Markdown (.md)</b>: texto con formato, para archivarlo o llevarlo a otras herramientas.</li>
+  <li><b>Word (.docx)</b>: para editarlo o compartirlo (sin las imágenes).</li>
+  <li><b>PDF</b>: con imágenes. Se abre la ventana de imprimir de Windows: en "Impresora" elige <b>Guardar como PDF</b>.</li>
+</ul>
+<p>Se incluyen tus mensajes (con los nombres de los adjuntos), las respuestas, las imágenes creadas y los resúmenes; no el razonamiento interno ni las lecturas de archivos. Los archivos van a tu carpeta de <b>Descargas</b>.</p><h3 id="comparar">Comparar modelos 🔄</h3>
+<p>En la cabecera, <b>🔄 Comparar con</b>: elige un segundo modelo y la próxima pregunta irá <b>a los dos a la vez</b>. Verás las dos respuestas lado a lado, palabra a palabra.</p>
+<ul>
+  <li>La de la izquierda (tu modelo) queda en la conversación, marcada en azul. Con <b>✓ Seguir con esta</b> eliges la otra: el chat continúa a partir de ella.</li>
+  <li>Solo cabe <b>un modelo local</b> cargado a la vez, así que puedes comparar el local con uno ☁️ o con Claude 🧩, o dos de estos entre sí. No dos locales a la vez.</li>
+  <li>En la comparación no se usan las herramientas del proyecto (para que las dos respuestas sean comparables).</li>
+  <li>Vuelve a poner <b>(no)</b> para seguir con un solo modelo.</li>
+</ul><h3 id="razonar">Razonar y esfuerzo</h3>
+<p><b>Razonar</b> (solo modelos que lo admiten, como Nemotron): el modelo piensa antes de responder. Ves lo que piensa en un bloque plegable <b>"Pensando…"</b> (suele estar en inglés). Es más lento, pero acierta más en código difícil, cálculos y lógica. Desactivado responde rápido.</p>
+<p>Con Claude Code, en su lugar aparece <b>Esfuerzo</b>. Con Gemma no hay modo de razonamiento y la casilla sale en gris.</p>
+<div class="tip"><b>Truco</b>Si una respuesta te parece floja, activa Razonar (o sube el esfuerzo) y repite la pregunta.</div>
+
+<h3 id="plantillas">Plantillas 📝</h3>
+<p>Textos guardados que reutilizas ("Revisa este código", "Resume en 5 puntos"…). Hay dos formas de usarlas:</p>
+<ul>
+  <li>Botón <b>📝</b> de la caja de texto: elige una y se inserta donde está el cursor.</li>
+  <li>Escribe <b>/</b> al principio de la caja y sigue escribiendo para filtrar (<code>/res</code> → "Resume en 5 puntos"). <kbd>Enter</kbd> la inserta (no envía el mensaje), las flechas eligen otra y <kbd>Escape</kbd> cierra el menú.</li>
+</ul>
+<p>Con <b>⚙ Gestionar plantillas</b> (al final del menú) creas, editas y borras las tuyas. Se guardan en la carpeta <code>plantillas</code> del pendrive.</p><h3 id="perfiles">Perfiles</h3>
+<p>Un perfil le dice a la IA <b>cómo debe responder</b> y le da <b>ejemplos tuyos</b> para que imite tu estilo. Vienen dos preparados: <b>LinkedIn (mi estilo)</b> y <b>Mi código</b>.</p>
+<ol class="steps">
+  <li>Pulsa <b>Editar perfiles</b>, elige uno o crea uno <b>+ Nuevo</b>.</li>
+  <li>En <b>Instrucciones</b> escribe cómo quieres que responda (donde pone "EDITA ESTO").</li>
+  <li>En <b>Ejemplos</b> pega 3-5 textos tuyos separados por una línea con <code>---</code>. Imita el estilo, no copia el contenido.</li>
+  <li>Elige el perfil arriba antes de escribir. Cada chat recuerda con qué perfil se empezó.</li>
+</ol>
+<p>El contador de la ventana te dice cuánta memoria ocupa el perfil.</p>
+
+<h3 id="adjuntar">Adjuntar archivos 📎</h3>
+<p>Pulsa <b>📎</b>, <b>arrastra</b> archivos a la ventana o <b>pégalos</b> con <kbd>Ctrl</kbd>+<kbd>V</kbd>. Puedes enviar solo el archivo, sin escribir nada.</p>
+<table>
+  <tr><th>Tipo</th><th>¿Se puede?</th></tr>
+  <tr><td>Texto y código (<code>.txt .md .py .cs .js .json .csv .gd</code>…)</td><td>Sí</td></tr>
+  <tr><td>Word (<code>.docx</code>)</td><td>Sí</td></tr>
+  <tr><td>Imágenes</td><td>Sí, con un modelo con visión (Gemma o modelos ☁️ que la admitan). Se reducen solas a 1024 px.</td></tr>
+  <tr><td>PDF</td><td>Sí, el texto de todas sus páginas. Los PDF <b>escaneados</b> (fotos de páginas) no tienen texto dentro y no se pueden leer; los protegidos con contraseña tampoco.</td></tr>
+</table>
+<p>Antes de enviar ves los adjuntos con lo que ocupan. Si uno es demasiado largo para la memoria, sale en amarillo.</p>
+
+<h3 id="imagenes">Crear imágenes 🎨</h3>
+<p>El botón <b>🎨</b> (junto al 📎) crea imágenes con <b>Pollinations</b>, un servicio online gratuito.</p>
+<ol class="steps">
+  <li>Describe la imagen y elige el tamaño (cuadrada, horizontal, vertical o pequeña).</li>
+  <li>Opcional: <b>✨ Mejorar descripción</b> la traduce al inglés y la afina con el modelo que tengas elegido (funciona mejor así).</li>
+  <li>Pulsa <b>Generar</b>. La imagen aparece en el chat como una tarjeta.</li>
+</ol>
+<p>Desde la tarjeta puedes: <b>📎 Adjuntar para revisarla</b> (Gemma te dice si encaja con lo que querías), <b>🔁 Otra versión</b>, <b>⬇️ Descargar</b> y, si estás en un proyecto con permiso de escritura, <b>💾 Guardar en el proyecto</b> (en PNG, con confirmación; si ya existía, se guarda una copia).</p>
+<div class="note"><b>Límite gratuito</b>Sin clave: 1 imagen cada 45 segundos y con una pequeña marca de agua. Con una clave gratuita de <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a> (se pega en la propia ventana 🎨) se quitan las dos cosas. La descripción sale de tu PC.</div>
+<p>Las imágenes generadas <b>no se envían al modelo</b> a menos que las adjuntes, así que no gastan memoria del chat.</p>
+</section>
+
+<section id="memoria">
+<h2>Memoria y compactar 🗜️</h2>
+<p>Cada chat tiene una memoria limitada (unas <b>16.000 "palabras-token"</b>, unas 40 páginas) que incluye todo: tus mensajes, las respuestas, los perfiles, los adjuntos y los archivos que la IA lee. Debajo de la caja de texto lo ves: <b>🧠 Memoria del chat: ≈4.200 / 16.384</b>, en amarillo a partir del 60 % y en rojo a partir del 85 %.</p>
+<h3>Compactar</h3>
+<p>Con el botón <b>🗜️ Compactar</b>, la IA <b>resume lo hablado</b> (objetivo, decisiones, lo hecho, datos clave y lo pendiente) y desde ahí solo recuerda ese resumen y lo nuevo. Libera memoria sin perder el hilo:</p>
+<ul>
+  <li>Los mensajes antiguos siguen en pantalla, <b>atenuados</b>. La línea <b>"🗜️ Chat compactado aquí"</b> se despliega para ver el resumen.</li>
+  <li>Se puede compactar varias veces; cada resumen incluye el anterior.</li>
+  <li>Si al enviar no cabe tu mensaje, USBrain te ofrece compactar antes.</li>
+  <li>El resumen pierde detalle: si luego hace falta el contenido exacto de un archivo, la IA lo vuelve a leer.</li>
+</ul>
+<p>Además, cuando la memoria está casi llena, la IA no puede leer más archivos: se le pide que termine con lo que ya sabe.</p>
+</section>
+
+<section id="proyectos">
+<h2>Proyectos 📁</h2>
+<p>Un proyecto es una <b>carpeta de tu PC</b> (por ejemplo, la de un juego) a la que la IA puede acceder: leer archivos, buscar en ellos y, si lo permites, crear o modificar archivos.</p>
+<ol class="steps">
+  <li>En la barra lateral, junto a <b>📁 Proyecto</b>, pulsa <b>⚙</b> y luego <b>+ Nuevo</b>.</li>
+  <li>Ponle nombre, pulsa <b>Elegir carpeta…</b> y marca si permites que la IA <b>cree y modifique archivos</b>.</li>
+  <li>Elige el proyecto en la barra lateral y chatea normalmente. En el chat verás lo que hace: <b>📖 Leído</b>, <b>🔎 Buscado</b>…</li>
+</ol>
+<div class="tip"><b>Para programar</b>Usa Nemotron (o Claude). Pide <b>tareas concretas</b> ("añade X a este archivo"), no "programa el juego entero".</div>
+<p>La lista de archivos que ve la IA omite automáticamente imágenes, sonidos, vídeos, fuentes y sus archivos acompañantes (útil en proyectos de RPG Maker o Godot), y las carpetas de sistema como <code>.git</code> o <code>node_modules</code>.</p>
+
+<h3 id="contexto">Archivos de contexto y notas</h3>
+<p><b>Archivos de contexto:</b> en la ventana del proyecto (⚙) eliges qué archivos lee la IA al <b>empezar cada chat</b> (documentos de diseño, README…). Cada uno muestra lo que ocupa; mejor pocos y cortos.</p>
+<p><b>Notas del proyecto (<code>USBRAIN.md</code>):</b> un archivo con lo que la IA debe saber (qué es, tecnologías, estructura, convenciones, tareas pendientes).</p>
+<ul>
+  <li><b>✍️ Escribir a mano</b> abre una plantilla para rellenar.</li>
+  <li><b>🤖 Generar con IA</b> abre un chat en el que la IA revisa la carpeta y te propone el archivo. Revísalo antes de aceptar; luego lo puedes retocar a mano.</li>
+  <li>Al crearse se añade solo a los archivos de contexto. Se puede crear incluso en proyectos de solo lectura (es la única excepción).</li>
+</ul>
+
+<h3 id="cambios">Aprobar cambios</h3>
+<p>Cuando la IA quiere crear o modificar un archivo, aparece una <b>tarjeta</b> con el archivo y los cambios (<span style="color:#7ee787">verde = añade</span>, <span style="color:#ff7b72">rojo = quita</span>) y los botones <b>Aceptar</b> / <b>Rechazar</b>. Revisa la tarjeta: a veces la IA cambia cosas que no pediste.</p>
+<ul>
+  <li>Nunca borra archivos ni sale de la carpeta del proyecto.</li>
+  <li>Antes de modificar un archivo guarda una <b>copia</b> en <code>proyectos\&lt;id&gt;\copias\</code> del pendrive.</li>
+  <li>En un mensaje con una <b>imagen adjunta</b>, los modelos locales miran la imagen sin usar los archivos del proyecto en ese turno (en el siguiente mensaje vuelven a poder).</li>
+</ul>
+</section>
+
+<section id="terminal">
+<h2>Terminal: usbrain ⌨️</h2>
+<p><code>usbrain</code> es un agente de terminal, como Claude Code, pero con el modelo del pendrive y sin internet. Trabaja en la carpeta donde lo abres: lee los archivos, busca, propone cambios, ejecuta comandos (tests, git…) y los vuelve a comprobar. Sirve para comparar: abre dos terminales en la misma carpeta, una con <code>claude</code> y otra con <code>usbrain</code>, y dales la misma orden.</p>
+<h3>Activarlo</h3>
+<ol>
+  <li>En <b>⚙ Ajustes → Terminal</b>, marca <b>Usar el comando usbrain desde cualquier terminal de este PC</b>.</li>
+  <li>Abre una terminal <b>nueva</b> (las que ya estaban abiertas no lo ven) en la carpeta de tu proyecto.</li>
+  <li>Escribe <code>usbrain</code> y dale una orden, por ejemplo: <i>"los tests fallan, encuentra el error y arréglalo"</i>.</li>
+</ol>
+<p>Es un ajuste de cada PC: en otro PC hay que marcarlo allí. Sin activarlo también funciona escribiendo la ruta completa, por ejemplo <code>E:\app\bin\usbrain.exe</code>.</p>
+<h3>Qué modelo usa</h3>
+<ul>
+  <li>Si ya hay un modelo levantado (por ejemplo, en la app), usa ese.</li>
+  <li>Si la app está abierta, le pide a ella que lo levante, así los dos lo comparten.</li>
+  <li>Si no, lo levanta él con tus mismos ajustes (memoria, tarjeta gráfica, visión y dictado) y lo cierra al salir.</li>
+</ul>
+<p>Si no hay ninguno levantado, al entrar te enseña la lista de modelos (los del pendrive y los de las carpetas del PC que elegiste en la app) con el último que usaste marcado con ★. Elige con las flechas ↑↓ y pulsa Enter, o pulsa su número. Se recuerda también en la app. Dentro, <code>/model</code> vuelve a sacar la lista para cambiar sin salir. Para saltarte la lista: <code>usbrain --model nemotron</code> (vale cualquier parte del nombre).</p>
+<p>Debajo de cada respuesta verás la velocidad del modelo y lo que ha tardado. Encima de donde escribes (<b>❯</b>) siempre hay una línea de estado: la memoria usada (barra verde, amarilla o roja), el modelo, si el modo automático está activado y, en los modelos que razonan, si <code>/think</code> está activado.</p>
+<p><b>Esc</b> para la respuesta en cualquier momento, también mientras pone "pensando".</p>
+<h3>Permisos y seguridad</h3>
+<p>Antes de cambiar un archivo te enseña las líneas que quita (en rojo) y las que pone (en verde); antes de ejecutar un comando te lo enseña. Responde <b>s</b> (sí), <b>n</b> (no), <b>t</b> (sí a todo hasta que salgas) o escribe qué quieres cambiar. Nunca sale de la carpeta del proyecto, y guarda una copia de cada archivo que cambia en <code>copias\cli</code> del pendrive.</p>
+<table>
+  <tr><th>Dentro de usbrain</th><th>Qué hace</th></tr>
+  <tr><td><code>/model</code></td><td>Cambiar de modelo (con la lista, o directo: <code>/model gemma</code>).</td></tr>
+  <tr><td><code>/new</code></td><td>Empezar una conversación nueva.</td></tr>
+  <tr><td><code>/auto</code></td><td>Dejar de pedir permiso (o volver a pedirlo). También al abrirlo: <code>usbrain --auto</code>.</td></tr>
+  <tr><td><code>/think</code></td><td>Que el modelo piense antes de responder (solo Nemotron; más lento pero a veces mejor).</td></tr>
+  <tr><td><code>Esc</code></td><td>Parar la respuesta o el comando en marcha.</td></tr>
+  <tr><td><code>/exit</code></td><td>Terminar.</td></tr>
+  <tr><td><code>/help</code></td><td>Ver esta lista. Los nombres antiguos en castellano (<code>/salir</code>, <code>/modelo</code>…) siguen valiendo.</td></tr>
+</table>
+<div class="note"><b>Instrucciones del proyecto</b>Lee <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>USBRAIN.md</code> y <code>README.md</code> si existen, igual que Claude Code lee su <code>CLAUDE.md</code>. Así la comparación es justa.</div>
+<div class="note"><b>No esperes milagros</b>Es un modelo pequeño (unos 4.000 millones de parámetros) en tu tarjeta gráfica; Claude es muchísimo más grande. Va bien en tareas concretas y acotadas; en tareas largas o de muchos archivos se pierde antes. Su memoria es de unas 40 páginas: cuando se llena, olvida los archivos que leyó al principio.</div>
+</section>
+
+<section id="privacidad">
+<h2>Privacidad y seguridad</h2>
+<ul>
+  <li><b>Modelos locales (💾 🖥️):</b> nada sale de tu PC. Puedes pegar textos personales o de trabajo.</li>
+  <li><b>Online (☁️), Claude Code (🧩) e imágenes (🎨):</b> lo que envías sale a internet. Las respuestas llevan la marca, y con proyectos o adjuntos te pregunta antes.</li>
+  <li><b>Claves:</b> se guardan en <code>config.json</code> del pendrive y la app nunca las vuelve a mostrar enteras. Si pierdes el pendrive, anúlalas desde la web de cada servicio.</li>
+  <li><b>Proyectos:</b> la IA solo puede tocar la carpeta del proyecto; cualquier ruta que intente salirse se bloquea.</li>
+  <li><b>USBrain solo escucha en tu propio PC</b> (<code>localhost</code>): nadie de la red puede conectarse.</li>
+</ul>
+</section>
+
+<section id="problemas">
+<h2>Problemas frecuentes</h2>
+<details><summary>El modelo tarda mucho en cargar</summary><p>Es normal la primera vez: el pendrive lee a unos 35 MB/s y un modelo ocupa 4-6 GB (2-3 minutos). Verás el porcentaje. Para cargas rápidas, copia los modelos a una carpeta del PC y añádela con 📂.</p></details>
+<details><summary>"El modelo se ha detenido a mitad de la respuesta"</summary><p>Pulsa <b>Levantar</b> para cargarlo de nuevo. Si pasa a menudo, prueba a cerrar otros programas que usen mucha memoria o la gráfica.</p></details>
+<details><summary>La ventana dice que USBrain se ha detenido</summary><p>Cierra la ventana y vuelve a abrir <b>USBrain.exe</b>. Si al abrir sale un error del puerto 8080, cierra otros programas que lo usen.</p></details>
+<details><summary>Las respuestas tardan mucho o la memoria está en rojo</summary><p>Pulsa <b>🗜️ Compactar</b> o empieza un chat nuevo. En proyectos, quita archivos de contexto largos.</p></details>
+<details><summary>La IA no ve mi imagen</summary><p>Necesitas un modelo con visión: <b>Gemma</b> (o un modelo ☁️ que la admita). Nemotron y Claude Code todavía no ven imágenes.</p></details>
+<details><summary>"Límite gratuito" al crear imágenes</summary><p>Sin clave, Pollinations permite 1 imagen cada 45 segundos: espera y pulsa <b>🔁 Reintentar</b>, o pega una clave gratuita en la ventana 🎨.</p></details>
+<details><summary>Un servicio ☁️ da error de clave o de límite</summary><p>Error 401: la clave no es válida (revísala con ✎ en la ventana ☁️). Error 429: has llegado al límite gratuito; espera un rato o elige otro modelo.</p></details>
+<details><summary>No aparece Claude Code en el selector</summary><p>Solo aparece si el PC tiene Claude Code instalado y con sesión iniciada. Ábrelo una vez en una terminal (<code>claude</code>) para iniciar sesión y vuelve a abrir USBrain.</p></details>
+<details><summary>El botón "Elegir carpeta…" no hace nada</summary><p>La ventana de Windows puede abrirse detrás. Búscala en la barra de tareas.</p></details>
+</section>
+
+<section id="avanzado">
+<h2>Ajustes y archivos</h2>
+<h3 id="ajustes">Ventana de ajustes ⚙</h3>
+<p>Pulsa <b>⚙ Ajustes</b> abajo a la izquierda. Todo se guarda en el pendrive (en <code>config.json</code>), así que va contigo a cualquier PC, y se aplica al momento.</p>
+<table>
+  <tr><th>Ajuste</th><th>Qué hace</th></tr>
+  <tr><td>Recordar el último modelo</td><td>El selector sale con el último modelo que levantaste.</td></tr>
+  <tr><td>Levantarlo solo al abrir</td><td>Al abrir USBrain se levanta ese modelo sin pulsar nada (recuerda que desde el pendrive tarda 2-3 minutos).</td></tr>
+  <tr><td>Recordar el perfil y "Razonar"</td><td>Los chats nuevos empiezan con el último perfil y la casilla como la dejaste.</td></tr>
+  <tr><td>Memoria de cada chat</td><td>Cuánto texto recuerda el modelo: 8.192, 16.384 (recomendado) o 32.768 tokens. Más memoria = más lento. Se aplica la próxima vez que pulses <b>Levantar</b>.</td></tr>
+  <tr><td>Uso de la tarjeta gráfica</td><td>Automático (recomendado), todo en la gráfica, o solo el procesador si un PC da problemas con la gráfica. También al levantar.</td></tr>
+  <tr><td>Voz y velocidad</td><td>La voz para 🔊 leer en voz alta. Pulsa <b>▶ Probar</b> para oírla.</td></tr>
+  <tr><td>Tamaño de letra</td><td>Pequeña, normal o grande.</td></tr>
+</table>
+<h3 id="copia">Copia de seguridad 💾</h3>
+<p>En <b>⚙ Ajustes</b>, pulsa <b>💾 Hacer copia…</b> y elige dónde guardarla (por ejemplo, en Documentos del PC). Se crea un <code>.zip</code> con tus chats, perfiles, plantillas, proyectos y ajustes. Los modelos no van dentro (se pueden volver a descargar), así que ocupa poco.</p>
+<p>Para recuperarla, pulsa <b>♻️ Restaurar copia…</b> y elige el <code>.zip</code>. Lo que hay en la copia sustituye a lo que tienes; lo que no está en la copia se queda. Antes de restaurar, USBrain guarda automáticamente lo que tenías en la carpeta <code>copias</code> del pendrive, por si te equivocas de copia. Hay que cerrar el modelo antes de restaurar.</p>
+<div class="note"><b>Guárdala en un sitio seguro</b>La copia incluye tus claves de los servicios online ☁️ y de Pollinations. No la compartas.</div>
+<div class="note"><b>Consejo</b>Si pierdes el pendrive, con la copia y un pendrive nuevo con USBrain lo recuperas todo en un minuto.</div>
+<h3 id="acerca">Acerca de USBrain ℹ️</h3>
+<p>El botón <b>ℹ️</b> abajo a la izquierda muestra la versión de USBrain, qué lleva dentro (motor KoboldCpp, lector de PDF, dictado, modelos y espacio libre) y las novedades. Con <b>🔄 Buscar actualización del motor</b> comprueba si hay un KoboldCpp más nuevo; si lo hay, pulsa <b>Actualizar</b>: se descarga, se comprueba y se cambia cuando no haya ningún modelo levantado. El anterior se guarda como <code>koboldcpp.old.exe</code> por si el nuevo diera problemas (para volver atrás, cierra USBrain y renómbralo a <code>koboldcpp.exe</code>).</p>
+<h3>Puerto interno</h3>
+<p>USBrain usa el puerto <code>8080</code> del PC. Si otro programa lo usa, cámbialo en <code>$Port</code>, al principio de <code>app\server.ps1</code> (ábrelo con el Bloc de notas).</p>
+<h3>Añadir modelos al pendrive</h3>
+<p>Copia un archivo <code>.gguf</code> en la carpeta <code>modelos</code> y aparecerá en el selector. Si tiene archivo de visión, cópialo al lado con nombre <code>mmproj-&lt;nombre-del-modelo&gt;….gguf</code>.</p>
+<h3>Qué hay en el pendrive</h3>
+<div class="tree">USBrain.exe        ← abre la aplicación
+koboldcpp.exe      ← motor que ejecuta los modelos locales
+LEEME.txt          ← nota rápida
+config.json        ← carpetas de modelos, servicios online y claves
+app\               ← la aplicación (interfaz, servidor, este manual y pdf.js para leer PDF)
+modelos\           ← modelos del pendrive (.gguf) y Whisper para el dictado
+chats\             ← historial de conversaciones
+perfiles\          ← tus perfiles
+plantillas\        ← tus plantillas de texto
+proyectos\         ← proyectos y copias de seguridad de archivos modificados
+copias\            ← lo que tenías antes de restaurar una copia (aparece al restaurar)</div>
+</section>
+
+<section id="limites">
+<h2>Límites de la IA</h2>
+<ul>
+  <li><b>No saben nada reciente</b> ni buscan en internet: sus conocimientos acaban en la fecha en que se entrenaron.</li>
+  <li><b>Se equivocan con seguridad</b> en datos concretos (fechas, cifras, nombres, citas). Si es importante, compruébalo.</li>
+  <li><b>Cálculos largos o precisos:</b> mejor pedir que te escriban el código que los hace.</li>
+  <li><b>Proyectos grandes de una vez:</b> funcionan mejor con tareas concretas y pasos pequeños.</li>
+  <li>Los modelos locales son pequeños: muy buenos para su tamaño, pero piensa en ellos como un <b>buen ayudante</b>, no como un experto infalible.</li>
+</ul>
+</section>
+
+<p id="noresults" class="hidden">No hay resultados para esa búsqueda.</p>
+<footer>USBrain · Personal AI Suite</footer>
+</main>
+
+<script>
+  // Buscador: muestra solo las secciones (y desplegables) que contienen el texto
+  const q = document.getElementById('q');
+  const sections = [...document.querySelectorAll('main section')];
+  q.addEventListener('input', () => {
+    const t = q.value.trim().toLowerCase();
+    let any = false;
+    sections.forEach(s => {
+      const hit = !t || s.textContent.toLowerCase().includes(t);
+      s.classList.toggle('hidden', !hit); any ||= hit;
+      s.querySelectorAll('details').forEach(d => { d.open = !!t && d.textContent.toLowerCase().includes(t); });
+    });
+    document.getElementById('noresults').classList.toggle('hidden', any);
+    document.querySelector('header.hero').classList.toggle('hidden', !!t);
+  });
+  // Dentro de USBrain: Escape cierra el manual
+  addEventListener('keydown', e => { if (e.key === 'Escape' && parent !== window) parent.postMessage('usbrain-cerrar-manual', '*'); });
+</script>
+</body>
+</html>

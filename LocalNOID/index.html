@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Breakout</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --text-color: #ffffff;
+            --accent-color: #00f3ff;
+            --danger-color: #ff0055;
+            --success-color: #00ff99;
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+            border: 2px solid #333;
+        }
+
+        canvas {
+            display: block;
+            background-color: #0a0a0a;
+        }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(5, 5, 5, 0.85);
+            backdrop-filter: blur(4px);
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        h2 {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        p {
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+            color: #ccc;
+            text-align: center;
+            max-width: 80%;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            margin: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: 2px solid var(--accent-color);
+            background: transparent;
+            color: var(--accent-color);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 4px;
+            min-width: 200px;
+        }
+
+        .btn:hover {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            box-shadow: 0 0 15px var(--accent-color);
+        }
+
+        .btn.secondary {
+            border-color: #666;
+            color: #999;
+        }
+
+        .btn.secondary:hover {
+            background: #666;
+            color: #fff;
+            box-shadow: 0 0 10px #666;
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px 20px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none; /* Let clicks pass through to canvas if needed */
+            z-index: 5;
+        }
+
+        .hud-item {
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+
+        #hud-controls {
+            pointer-events: auto;
+            display: flex;
+            gap: 10px;
+        }
+
+        .hud-btn {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid #555;
+            color: #fff;
+            padding: 5px 15px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            border-radius: 4px;
+        }
+
+        .hud-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .controls-hint {
+            font-size: 0.9rem;
+            color: #888;
+            margin-top: 20px;
+        }
+
+        .highlight {
+            color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="hud-item">SCORE: <span id="scoreDisplay">0</span></div>
+            <div class="hud-item">LIVES: <span id="livesDisplay">3</span></div>
+            <div id="hud-controls">
+                <button id="btnPause" class="hud-btn">Pausa</button>
+                <button id="btnQuit" class="hud-btn">Salir</button>
+            </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="startScreen" class="overlay">
+            <h1>Neon Breakout</h1>
+            <p>Destruye todos los bloques para ganar.<br>No dejes caer la bola.</p>
+            <div class="controls-hint">
+                Mover: <span class="highlight">Ratón</span> o <span class="highlight">Flechas / A-D</span><br>
+                Lanzar: <span class="highlight">Espacio / Clic</span> | Pausa: <span class="highlight">P / Esc</span>
+            </div>
+            <button id="btnStart" class="btn">PLAY</button>
+        </div>
+
+        <!-- Pause Screen -->
+        <div id="pauseScreen" class="overlay hidden">
+            <h1>PAUSA</h1>
+            <button id="btnResume" class="btn">Reanudar</button>
+            <button id="btnPauseQuit" class="btn secondary">Menú Principal</button>
+        </div>
+
+        <!-- Game Over / Victory Screen -->
+        <div id="endScreen" class="overlay hidden">
+            <h1 id="endTitle">GAME OVER</h1>
+            <p>Puntuación Final: <span id="finalScore" class="highlight">0</span></p>
+            <button id="btnRestart" class="btn">Volver a jugar</button>
+            <button id="btnEndQuit" class="btn secondary">Menú Principal</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuración y Constantes ---
+        const CANVAS_WIDTH = 800;
+        const CANVAS_HEIGHT = 600;
+        const PADDLE_WIDTH = 100;
+        const PADDLE_HEIGHT = 15;
+        const BALL_RADIUS = 8;
+        const BRICK_ROW_COUNT = 6;
+        const BRICK_COLUMN_COUNT = 9;
+        const BRICK_PADDING = 10;
+        const BRICK_OFFSET_TOP = 50;
+        const BRICK_OFFSET_LEFT = 35;
+        const BRICK_HEIGHT = 20;
+        // Ancho del ladrillo calculado dinámicamente para llenar el canvas
+        const BRICK_WIDTH = (CANVAS_WIDTH - (BRICK_OFFSET_LEFT * 2) - (BRICK_PADDING * (BRICK_COLUMN_COUNT - 1))) / BRICK_COLUMN_COUNT;
+
+        const COLORS = {
+            paddle: '#00f3ff',
+            ball: '#ffffff',
+            text: '#ffffff',
+            bricks: ['#ff0055', '#ff5500', '#ffaa00', '#ffff00', '#00ff99', '#00f3ff']
+        };
+
+        // --- Elementos del DOM ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Pantallas
+        const startScreen = document.getElementById('startScreen');
+        const hud = document.getElementById('hud');
+        const pauseScreen = document.getElementById('pauseScreen');
+        const endScreen = document.getElementById('endScreen');
+        
+        // Textos HUD
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const endTitle = document.getElementById('endTitle');
+        const finalScore = document.getElementById('finalScore');
+
+        // Botones
+        const btnStart = document.getElementById('btnStart');
+        const btnPause = document.getElementById('btnPause');
+        const btnQuit = document.getElementById('btnQuit');
+        const btnResume = document.getElementById('btnResume');
+        const btnPauseQuit = document.getElementById('btnPauseQuit');
+        const btnRestart = document.getElementById('btnRestart');
+        const btnEndQuit = document.getElementById('btnEndQuit');
+
+        // --- Estado del Juego ---
+        let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER, VICTORY
+        let lastTime = 0;
+        let score = 0;
+        let lives = 3;
+        let bricks = [];
+        
+        // Paleta
+        let paddle = {
+            x: CANVAS_WIDTH / 2 - PADDLE_WIDTH / 2,
+            y: CANVAS_HEIGHT - 30,
+            width: PADDLE_WIDTH,
+            height: PADDLE_HEIGHT,
+            speed: 8, // Para control por teclado
+            dx: 0
+        };
+
+        // Bola
+        let ball = {
+            x: CANVAS_WIDTH / 2,
+            y: CANVAS_HEIGHT - 40,
+            dx: 0,
+            dy: 0,
+            speed: 0, // Se define al lanzar
+            radius: BALL_RADIUS,
+            attached: true // Si está pegada a la paleta
+        };
+
+        // Input
+        let rightPressed = false;
+        let leftPressed = false;
+
+        // --- Inicialización ---
+
+        function initBricks() {
+            bricks = [];
+            for (let c = 0; c < BRICK_COLUMN_COUNT; c++) {
+                bricks[c] = [];
+                for (let r = 0; r < BRICK_ROW_COUNT; r++) {
+                    bricks[c][r] = { 
+                        x: 0, 
+                        y: 0, 
+                        status: 1, 
+                        color: COLORS.bricks[r % COLORS.bricks.length] 
+                    };
+                }
+            }
+        }
+
+        function resetBall() {
+            ball.attached = true;
+            ball.dx = 0;
+            ball.dy = 0;
+            ball.speed = 0;
+            paddle.x = (CANVAS_WIDTH - PADDLE_WIDTH) / 2;
+            // La bola se reposicionará en draw cuando attached sea true
+        }
+
+        function startGame() {
+            score = 0;
+            lives = 3;
+            initBricks();
+            resetBall();
+            updateHUD();
+            gameState = 'PLAYING';
+            showScreen('GAME');
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function showScreen(screenName) {
+            // Ocultar todas
+            startScreen.classList.add('hidden');
+            hud.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+
+            if (screenName === 'START') {
+                startScreen.classList.remove('hidden');
+            } else if (screenName === 'GAME') {
+                hud.classList.remove('hidden');
+            } else if (screenName === 'PAUSE') {
+                hud.classList.remove('hidden'); // Mantener HUD visible detrás
+                pauseScreen.classList.remove('hidden');
+            } else if (screenName === 'GAMEOVER' || screenName === 'VICTORY') {
+                hud.classList.remove('hidden');
+                endScreen.classList.remove('hidden');
+                endTitle.textContent = screenName === 'VICTORY' ? '¡VICTORIA!' : 'GAME OVER';
+                endTitle.style.color = screenName === 'VICTORY' ? COLORS.bricks[4] : COLORS.danger;
+                finalScore.textContent = score;
+            }
+        }
+
+        function updateHUD() {
+            scoreDisplay.textContent = score;
+            livesDisplay.textContent = lives;
+        }
+
+        // --- Lógica del Juego ---
+
+        function update(deltaTime) {
+            if (gameState !== 'PLAYING') return;
+
+            // Movimiento Paleta (Teclado)
+            if (rightPressed && paddle.x < CANVAS_WIDTH - paddle.width) {
+                paddle.x += paddle.speed;
+            } else if (leftPressed && paddle.x > 0) {
+                paddle.x -= paddle.speed;
+            }
+
+            // Límites Paleta (Ratón/Teclado)
+            if (paddle.x < 0) paddle.x = 0;
+            if (paddle.x + paddle.width > CANVAS_WIDTH) paddle.x = CANVAS_WIDTH - paddle.width;
+
+            // Bola pegada a la paleta
+            if (ball.attached) {
+                ball.x = paddle.x + paddle.width / 2;
+                ball.y = paddle.y - ball.radius;
+                return; // No actualizar física si está pegada
+            }
+
+            // Movimiento Bola
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Colisión Paredes
+            if (ball.x + ball.radius > CANVAS_WIDTH || ball.x - ball.radius < 0) {
+                ball.dx = -ball.dx;
+            }
+            if (ball.y - ball.radius < 0) {
+                ball.dy = -ball.dy;
+            }
+            
+            // Colisión con el suelo (Perder vida)
+            if (ball.y + ball.radius > CANVAS_HEIGHT) {
+                lives--;
+                updateHUD();
+                if (lives <= 0) {
+                    gameState = 'GAMEOVER';
+                    showScreen('GAMEOVER');
+                } else {
+                    resetBall();
+                }
+            }
+
+            // Colisión Paleta
+            if (
+                ball.y + ball.radius >= paddle.y &&
+                ball.y - ball.radius <= paddle.y + paddle.height &&
+                ball.x >= paddle.x &&
+                ball.x <= paddle.x + paddle.width
+            ) {
+                // Calcular punto de impacto relativo (-1 a 1)
+                let collidePoint = ball.x - (paddle.x + paddle.width / 2);
+                collidePoint = collidePoint / (paddle.width / 2);
+                
+                // Ángulo máximo 60 grados (PI/3)
+                let angle = collidePoint * (Math.PI / 3);
+                
+                // Velocidad constante
+                let speed = Math.sqrt(ball.dx*ball.dx + ball.dy*ball.dy);
+                // Aumentar ligeramente la velocidad con cada golpe para dificultad progresiva
+                speed = Math.min(speed * 1.02, 12); 
+
+                ball.dx = speed * Math.sin(angle);
+                ball.dy = -speed * Math.cos(angle);
+                
+                // Evitar que la bola quede dentro de la paleta
+                ball.y = paddle.y - ball.radius - 1;
+            }
+
+            // Colisión Ladrillos
+            let activeBricks = 0;
+            for (let c = 0; c < BRICK_COLUMN_COUNT; c++) {
+                for (let r = 0; r < BRICK_ROW_COUNT; r++) {
+                    let b = bricks[c][r];
+                    if (b.status === 1) {
+                        activeBricks++;
+                        if (
+                            ball.x > b.x &&
+                            ball.x < b.x + BRICK_WIDTH &&
+                            ball.y > b.y &&
+                            ball.y < b.y + BRICK_HEIGHT
+                        ) {
+                            ball.dy = -ball.dy;
+                            b.status = 0;
+                            score += (BRICK_ROW_COUNT - r) * 10;
+                            updateHUD();
+                        }
+                    }
+                }
+            }
+
+            if (activeBricks === 0) {
+                gameState = 'VICTORY';
+                showScreen('VICTORY');
+            }
+        }
+
+        // --- Renderizado ---
+
+        function drawBall(ctx) {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = COLORS.ball;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = COLORS.ball;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.closePath();
+        }
+
+        function drawPaddle(ctx) {
+            ctx.beginPath();
+            ctx.rect(paddle.x, paddle.y, paddle.width, paddle.height);
+            ctx.fillStyle = COLORS.paddle;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = COLORS.paddle;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.closePath();
+        }
+
+        function drawBricks(ctx) {
+            for (let c = 0; c < BRICK_COLUMN_COUNT; c++) {
+                for (let r = 0; r < BRICK_ROW_COUNT; r++) {
+                    if (bricks[c][r].status === 1) {
+                        let brickX = (c * (BRICK_WIDTH + BRICK_PADDING)) + BRICK_OFFSET_LEFT;
+                        let brickY = (r * (BRICK_HEIGHT + BRICK_PADDING)) + BRICK_OFFSET_TOP;
+                        bricks[c][r].x = brickX;
+                        bricks[c][r].y = brickY;
+                        
+                        ctx.beginPath();
+                        ctx.rect(brickX, brickY, BRICK_WIDTH, BRICK_HEIGHT);
+                        ctx.fillStyle = bricks[c][r].color;
+                        ctx.shadowBlur = 5;
+                        ctx.shadowColor = bricks[c][r].color;
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                        ctx.closePath();
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            // Limpiar canvas
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            drawBricks(ctx);
+            drawPaddle(ctx);
+            drawBall(ctx);
+        }
+
+        function gameLoop(timestamp) {
+            if (gameState !== 'PLAYING') return;
+
+            let deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+
+            update(deltaTime);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- Event Listeners ---
+
+        // Teclado
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Right' || e.key === 'ArrowRight' || e.key === 'd') rightPressed = true;
+            if (e.key === 'Left' || e.key === 'ArrowLeft' || e.key === 'a') leftPressed = true;
+            
+            if (e.key === ' ' || e.key === 'Spacebar') {
+                if (gameState === 'PLAYING' && ball.attached) {
+                    ball.attached = false;
+                    ball.speed = 5;
+                    ball.dy = -ball.speed;
+                    ball.dx = 0; // Inicia recto
+                }
+            }
+
+            if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+                if (gameState === 'PLAYING') {
+                    gameState = 'PAUSED';
+                    showScreen('PAUSE');
+                } else if (gameState === 'PAUSED') {
+                    gameState = 'PLAYING';
+                    lastTime = performance.now();
+                    showScreen('GAME');
+                    requestAnimationFrame(gameLoop);
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'Right' || e.key === 'ArrowRight' || e.key === 'd') rightPressed = false;
+            if (e.key === 'Left' || e.key === 'ArrowLeft' || e.key === 'a') leftPressed = false;
+        });
+
+        // Ratón
+        document.addEventListener('mousemove', (e) => {
+            if (gameState !== 'PLAYING') return;
+            const relativeX = e.clientX - canvas.getBoundingClientRect().left;
+            if (relativeX > 0 && relativeX < CANVAS_WIDTH) {
+                paddle.x = relativeX - paddle.width / 2;
+                // Límites manuales para ratón también
+                if (paddle.x < 0) paddle.x = 0;
+                if (paddle.x + paddle.width > CANVAS_WIDTH) paddle.x = CANVAS_WIDTH - paddle.width;
+            }
+        });
+
+        document.addEventListener('mousedown', () => {
+            if (gameState === 'PLAYING' && ball.attached) {
+                ball.attached = false;
+                ball.speed = 5;
+                ball.dy = -ball.speed;
+                ball.dx = 0;
+            }
+        });
+
+        // Botones UI
+        btnStart.addEventListener('click', startGame);
+        
+        btnPause.addEventListener('click', () => {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                showScreen('PAUSE');
+            }
+        });
+
+        btnQuit.addEventListener('click', () => {
+            gameState = 'START';
+            showScreen('START');
+        });
+
+        btnResume.addEventListener('click', () => {
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+            showScreen('GAME');
+            requestAnimationFrame(gameLoop);
+        });
+
+        btnPauseQuit.addEventListener('click', () => {
+            gameState = 'START';
+            showScreen('START');
+        });
+
+        btnRestart.addEventListener('click', startGame);
+
+        btnEndQuit.addEventListener('click', () => {
+            gameState = 'START';
+            showScreen('START');
+        });
+
+        // Inicialización inicial
+        initBricks();
+        draw(); // Dibujar estado inicial estático
+
+    </script>
+</body>
+</html>

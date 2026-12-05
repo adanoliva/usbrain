@@ -1,0 +1,17 @@
+# Motor y compilados (se descargan o se generan)
+koboldcpp*.exe
+USBrain.exe
+app/bin/
+target/
+
+# Modelos
+modelos/
+*.gguf
+
+# Datos y ajustes del usuario (config.json guarda claves de API)
+config.json
+chats/
+perfiles/
+proyectos/
+plantillas/
+copias/

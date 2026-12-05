@@ -1,0 +1,77 @@
+TRANSCRIPCIÓN DEL CHAT — NEON BREAKER
+Fecha: 04/12/2026
+Carpeta: C:\dev\usbrain\ClaudeNOID
+
+======================================================================
+[USUARIO]
+======================================================================
+Actúa como un desarrollador experto en videojuegos web. Crea un juego completo tipo Arkanoid (Breakout) funcional en un único archivo `index.html` que contenga todo el código HTML, CSS y JavaScript incrustado, sin dependencias ni librerías externas.
+
+### 1. Flujo de pantallas y estados
+El juego debe gestionar claramente los siguientes estados:
+- **Pantalla de Inicio:** Título del juego, instrucciones breves de control y un botón central "PLAY" para comenzar.
+- **Pantalla de Juego:** Canvas principal con HUD superior visible que muestre: Puntuación actual, Vidas restantes (3 iniciales) y botones interactivos de **Pausa** y **Salir al menú** (este último debe reiniciar la partida y volver a la pantalla de inicio).
+- **Estado de Pausa:** Al pulsar el botón de pausa o la tecla `P` / `Escape`, el bucle del juego debe congelarse mostrando una superposición semitransparente con el texto "PAUSA" y opción para reanudar o salir al menú principal.
+- **Fin de Partida (Game Over / Victoria):** Pantalla o modal superpuesto al perder las 3 vidas o destruir todos los bloques. Debe mostrar el resultado ("VICTORIA" o "GAME OVER"), la puntuación final y dos botones: "Volver a jugar" y "Menú principal".
+
+### 2. Mecánicas y físicas del nivel único
+- **Tablero:** Una cuadrícula de bloques (mínimo 5 filas x 8 columnas) con distintos colores y puntuaciones según la fila.
+- **Paleta (Paddle):** Controlable de forma fluida tanto con las flechas del teclado (`Izquierda`/`Derecha` o `A`/`D`) como con el movimiento del ratón dentro del canvas. No debe salirse de los bordes del área de juego.
+- **Bola y colisiones:**
+  - Al iniciar o perder una vida, la bola debe salir desde la paleta hacia arriba (tras pulsar espacio/clic o tras un breve retardo de 1 segundo).
+  - Rebote en paredes superior, izquierda y derecha.
+  - Rebote dinámico en la paleta: el ángulo de salida debe variar según qué tan lejos del centro de la paleta golpee la bola.
+  - Colisión precisa con los bloques (destruyéndolos, sumando puntos e invirtiendo la velocidad en el eje correspondiente) evitando que la bola quede atrapada dentro de los ladrillos.
+- **Sistema de vidas:** El jugador empieza con 3 vidas. Si la bola cae por el borde inferior, se resta 1 vida y se reposicionan paleta y bola. Al llegar a 0 vidas, se activa el estado Game Over.
+
+### 3. Requisitos técnicos y visuales
+- **Renderizado:** Usa HTML5 `<canvas>` con `requestAnimationFrame` para el bucle principal y cálculo basado en `deltaTime` (para que la velocidad sea constante independientemente de los Hz del monitor).
+- **Estética:** Diseño limpio, moderno (estilo neón/retro-minimalista), centrado en pantalla con fondo oscuro y buen contraste.
+- **Calidad de código:** Entrega el código completo y funcional sin omitir partes con comentarios como `// resto del código aquí`.
+
+======================================================================
+[CLAUDE]
+======================================================================
+Haré un juego original de romper ladrillos (no una copia de Arkanoid): se llamará NEON BREAKER y estará en un solo archivo index.html.
+
+  (Acciones: creé index.html; quité una regla CSS que no servía;
+   comprobé la sintaxis del JavaScript con node --check -> OK)
+
+Hago una prueba rápida: simulo una partida sin pantalla, con la paleta siguiendo la bola automáticamente, para comprobar que las físicas funcionan y que se puede ganar.
+
+  (Acciones: simulación con node. El primer intento falló por un fallo
+   del propio script de prueba, no del juego; corregido y repetido.
+   Resultados:
+     - Paleta siguiendo la bola: estado 'fin', VICTORIA, 2100 puntos,
+       3 vidas, 116,8 s, 0 bloques restantes, bola nunca dentro de un bloque.
+     - Paleta quieta: estado 'fin', GAME OVER, 0 vidas.)
+
+He creado el juego en C:\dev\usbrain\ClaudeNOID\index.html: un solo archivo, sin librerías. Se abre con doble clic en el navegador.
+
+Comprobación: he simulado dos partidas sin pantalla, con el código del juego tal cual.
+- Con la paleta siguiendo la bola, rompió los 60 bloques (2100 puntos) en unos 117 segundos de juego y salió VICTORIA. La bola nunca se quedó metida dentro de un ladrillo.
+- Con la paleta quieta, perdió las 3 vidas y salió GAME OVER.
+
+No lo he probado a mano en el navegador: el ratón, los botones y el aspecto visual están sin ver.
+
+Qué incluye:
+- Pantallas: inicio con el botón PLAY, juego, pausa con fondo semitransparente y fin de partida con "Volver a jugar" y "Menú principal".
+- Pausa: con el botón del marcador o con las teclas P y Esc. El juego se congela del todo.
+- Bloques: 6 filas por 10 columnas, con un color por fila. Las de arriba valen más: de 10 a 60 puntos.
+- Paleta: se mueve con ← →, A D o el ratón, y no se sale de los bordes.
+- Bola: sale de la paleta con Espacio, con un clic o sola al pasar 1 segundo. Al rebotar, el ángulo depende de dónde golpee: recta en el centro y hasta 60º en los bordes.
+- Velocidad: es la misma en cualquier pantalla, sea de 60 o de 144 Hz.
+- Ladrillos: la bola avanza a pasos pequeños y rompe como mucho un ladrillo en cada paso. Así no los atraviesa ni se queda atrapada dentro.
+
+Lo he llamado NEON BREAKER para que sea un juego propio del mismo género, no una copia de Arkanoid. El código está comentado en castellano.
+
+Baked for 1m 29s ·
+Session
+Estimated cost:         $0.78
+Total duration (API):   1m 55s
+Total duration (wall):  8m 15s
+Total code changes:     541 lines added, 1 line removed
+Usage by model:
+claude-haiku-5-5:       2.4k input, 22 output, 0 cache read, 0 cache write ($0.0002)
+claude-opus-5-5:        1.1k input, 14.4k output, 676.6k cache read, 44.4k cache write ($0.78)
+Prompt cache (main):    8 requests · 92% of input tokens from cache · no misses · warm (1h TTL, last activity 1m 36s ago)

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON BREAKER</title>
+<style>
+  /* Estilos generales: fondo oscuro, todo centrado */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(ellipse at center, #12122a 0%, #05050c 100%);
+    color: #e8e8ff;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+  }
+
+  /* Contenedor del juego: mantiene la proporción 4:3 y se adapta a la ventana */
+  #juego {
+    position: relative;
+    width: min(96vw, calc((96vh - 52px) * 4 / 3));
+  }
+
+  /* HUD superior: puntos, vidas y botones */
+  #hud {
+    display: flex; align-items: center; gap: 18px;
+    height: 52px; padding: 0 6px;
+    font-size: 18px; letter-spacing: 2px;
+  }
+  #hud .dato b { color: #00f0ff; text-shadow: 0 0 8px #00f0ff; }
+  #hud .vidas b { color: #ff2fd0; text-shadow: 0 0 8px #ff2fd0; }
+  #hud .hueco { flex: 1; }
+
+  /* Lienzo del juego */
+  canvas {
+    display: block; width: 100%;
+    aspect-ratio: 4 / 3;
+    border: 2px solid #00f0ff;
+    border-radius: 6px;
+    box-shadow: 0 0 18px #00f0ff55, inset 0 0 30px #00f0ff22;
+    background: #07071a;
+    cursor: none;
+  }
+
+  /* Botones con estilo neón */
+  button {
+    font: inherit; font-size: 15px; letter-spacing: 2px;
+    color: #00f0ff; background: transparent;
+    border: 2px solid #00f0ff; border-radius: 6px;
+    padding: 6px 14px; cursor: pointer;
+    text-shadow: 0 0 6px #00f0ff;
+    box-shadow: 0 0 8px #00f0ff55;
+    transition: background .15s, color .15s;
+  }
+  button:hover, button:focus-visible { background: #00f0ff; color: #05050c; text-shadow: none; outline: none; }
+  button.grande { font-size: 28px; padding: 12px 48px; }
+  button.rosa { color: #ff2fd0; border-color: #ff2fd0; text-shadow: 0 0 6px #ff2fd0; box-shadow: 0 0 8px #ff2fd055; }
+  button.rosa:hover, button.rosa:focus-visible { background: #ff2fd0; color: #05050c; }
+
+  /* Capas superpuestas (inicio, pausa, fin) sobre el lienzo */
+  .capa {
+    position: absolute; left: 0; right: 0; top: 52px; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    background: rgba(5, 5, 15, .78);
+    backdrop-filter: blur(3px);
+    border-radius: 6px;
+    text-align: center;
+  }
+  .capa[hidden] { display: none; }
+  .capa h1 {
+    font-size: clamp(32px, 7vw, 64px); letter-spacing: 8px;
+    color: #fff;
+    text-shadow: 0 0 10px #00f0ff, 0 0 30px #00f0ff, 0 0 60px #ff2fd0;
+  }
+  .capa p { color: #aab; line-height: 1.7; font-size: 16px; }
+  .capa kbd {
+    border: 1px solid #556; border-radius: 4px; padding: 1px 6px;
+    color: #e8e8ff; font-family: inherit;
+  }
+  .capa .botones { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  /* La pantalla de inicio tapa también el hueco del HUD */
+  #inicio { top: 0; }
+</style>
+</head>
+<body>
+<div id="juego">
+  <!-- HUD: puntuación, vidas y botones de pausa y salida -->
+  <div id="hud">
+    <span class="dato">PUNTOS <b id="puntos">0</b></span>
+    <span class="vidas">VIDAS <b id="vidas">3</b></span>
+    <span class="hueco"></span>
+    <button id="btnPausa" title="Pausa (P / Esc)">❚❚ PAUSA</button>
+    <button id="btnSalir" class="rosa">SALIR AL MENÚ</button>
+  </div>
+
+  <canvas id="lienzo" width="800" height="600"></canvas>
+
+  <!-- Pantalla de inicio -->
+  <div id="inicio" class="capa">
+    <h1>NEON BREAKER</h1>
+    <p>
+      Mueve la paleta con <kbd>←</kbd> <kbd>→</kbd>, <kbd>A</kbd> <kbd>D</kbd> o el ratón.<br>
+      Lanza la bola con <kbd>Espacio</kbd> o clic (o espera 1 segundo).<br>
+      Pausa con <kbd>P</kbd> o <kbd>Esc</kbd>. Rompe todos los bloques.
+    </p>
+    <button id="btnPlay" class="grande">PLAY</button>
+  </div>
+
+  <!-- Capa de pausa -->
+  <div id="pausa" class="capa" hidden>
+    <h1>PAUSA</h1>
+    <div class="botones">
+      <button id="btnReanudar">REANUDAR</button>
+      <button id="btnPausaMenu" class="rosa">MENÚ PRINCIPAL</button>
+    </div>
+  </div>
+
+  <!-- Capa de fin de partida (victoria o game over) -->
+  <div id="fin" class="capa" hidden>
+    <h1 id="finTitulo">GAME OVER</h1>
+    <p>Puntuación final: <b id="finPuntos" style="color:#00f0ff">0</b></p>
+    <div class="botones">
+      <button id="btnOtra">VOLVER A JUGAR</button>
+      <button id="btnFinMenu" class="rosa">MENÚ PRINCIPAL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- Constantes del juego (en píxeles lógicos del lienzo 800x600) ----------
+const W = 800, H = 600;
+const FILAS = 6, COLUMNAS = 10;
+const BLOQUE_ALTO = 22, BLOQUE_HUECO = 6, BLOQUES_ARRIBA = 70, BLOQUES_LADO = 30;
+const BLOQUE_ANCHO = (W - BLOQUES_LADO * 2 - BLOQUE_HUECO * (COLUMNAS - 1)) / COLUMNAS;
+// Color y puntos de cada fila (las de arriba valen más)
+const FILAS_INFO = [
+  { color: "#ff2fd0", puntos: 60 },
+  { color: "#ff5c5c", puntos: 50 },
+  { color: "#ffb020", puntos: 40 },
+  { color: "#f4ff3a", puntos: 30 },
+  { color: "#3dff8a", puntos: 20 },
+  { color: "#00f0ff", puntos: 10 },
+];
+const PALETA_ANCHO = 110, PALETA_ALTO = 14, PALETA_Y = H - 40, PALETA_VEL = 620; // px/s
+const BOLA_RADIO = 8, BOLA_VEL = 420;            // px/s
+const ANGULO_MAX = Math.PI / 3;                  // 60º respecto a la vertical en el borde de la paleta
+const VIDAS_INICIALES = 3;
+const RETARDO_SAQUE = 1;                         // segundos antes del saque automático
+
+// ---------- Elementos de la página ----------
+const lienzo = document.getElementById("lienzo");
+const ctx = lienzo.getContext("2d");
+const $ = id => document.getElementById(id);
+const capas = { inicio: $("inicio"), pausa: $("pausa"), fin: $("fin") };
+
+// ---------- Estado ----------
+let estado = "inicio";       // inicio | jugando | pausa | fin
+let puntos, vidas, bloques, paleta, bola, saqueEn, particulas;
+const teclas = {};
+
+// Crea la cuadrícula de bloques
+function crearBloques() {
+  const lista = [];
+  for (let f = 0; f < FILAS; f++)
+    for (let c = 0; c < COLUMNAS; c++)
+      lista.push({
+        x: BLOQUES_LADO + c * (BLOQUE_ANCHO + BLOQUE_HUECO),
+        y: BLOQUES_ARRIBA + f * (BLOQUE_ALTO + BLOQUE_HUECO),
+        w: BLOQUE_ANCHO, h: BLOQUE_ALTO,
+        color: FILAS_INFO[f].color, puntos: FILAS_INFO[f].puntos, vivo: true,
+      });
+  return lista;
+}
+
+// Pone la bola pegada a la paleta, esperando el saque
+function prepararSaque() {
+  paleta.x = (W - PALETA_ANCHO) / 2;
+  bola = { x: W / 2, y: PALETA_Y - BOLA_RADIO - 1, vx: 0, vy: 0, pegada: true };
+  saqueEn = RETARDO_SAQUE;
+}
+
+// Lanza la bola hacia arriba con un pequeño ángulo aleatorio
+function sacar() {
+  if (!bola.pegada) return;
+  const a = (Math.random() - 0.5) * 0.5;
+  bola.vx = BOLA_VEL * Math.sin(a);
+  bola.vy = -BOLA_VEL * Math.cos(a);
+  bola.pegada = false;
+}
+
+// Empieza una partida nueva desde cero
+function nuevaPartida() {
+  puntos = 0; vidas = VIDAS_INICIALES;
+  bloques = crearBloques();
+  particulas = [];
+  paleta = { x: 0, w: PALETA_ANCHO };
+  prepararSaque();
+  actualizarHUD();
+  cambiarEstado("jugando");
+}
+
+// Muestra la capa que toca según el estado
+function cambiarEstado(nuevo) {
+  estado = nuevo;
+  capas.inicio.hidden = estado !== "inicio";
+  capas.pausa.hidden = estado !== "pausa";
+  capas.fin.hidden = estado !== "fin";
+  $("hud").style.visibility = estado === "inicio" ? "hidden" : "visible";
+  $("btnPausa").textContent = estado === "pausa" ? "▶ SEGUIR" : "❚❚ PAUSA";
+  const foco = { inicio: "btnPlay", pausa: "btnReanudar", fin: "btnOtra" }[estado];
+  if (foco) $(foco).focus(); else document.activeElement.blur();
+}
+
+// Vuelve a la pantalla de inicio (la partida se reinicia al pulsar PLAY)
+function irAlMenu() {
+  nuevaPartida();          // deja todo reiniciado de fondo
+  cambiarEstado("inicio");
+}
+
+function alternarPausa() {
+  if (estado === "jugando") cambiarEstado("pausa");
+  else if (estado === "pausa") cambiarEstado("jugando");
+}
+
+function terminar(victoria) {
+  $("finTitulo").textContent = victoria ? "VICTORIA" : "GAME OVER";
+  $("finPuntos").textContent = puntos;
+  cambiarEstado("fin");
+}
+
+function actualizarHUD() {
+  $("puntos").textContent = puntos;
+  $("vidas").textContent = "♥".repeat(vidas) || "0";
+}
+
+// ---------- Colisiones ----------
+// Choque círculo-rectángulo: si se tocan, saca la bola fuera por el lado de menor
+// penetración e invierte la velocidad en ese eje. Devuelve true si hubo choque.
+function chocarConRect(b, r) {
+  const cx = Math.max(r.x, Math.min(b.x, r.x + r.w));
+  const cy = Math.max(r.y, Math.min(b.y, r.y + r.h));
+  const dx = b.x - cx, dy = b.y - cy;
+  if (dx * dx + dy * dy > BOLA_RADIO * BOLA_RADIO) return false;
+
+  // Cuánto habría que mover la bola por cada lado para sacarla
+  const izq = b.x + BOLA_RADIO - r.x;
+  const der = r.x + r.w - (b.x - BOLA_RADIO);
+  const arr = b.y + BOLA_RADIO - r.y;
+  const aba = r.y + r.h - (b.y - BOLA_RADIO);
+  const minX = Math.min(izq, der), minY = Math.min(arr, aba);
+
+  if (minX < minY) {
+    b.x += izq < der ? -izq : der;
+    b.vx = izq < der ? -Math.abs(b.vx) : Math.abs(b.vx);
+  } else {
+    b.y += arr < aba ? -arr : aba;
+    b.vy = arr < aba ? -Math.abs(b.vy) : Math.abs(b.vy);
+  }
+  return true;
+}
+
+// Rebote en la paleta: el ángulo depende de dónde golpea (centro = vertical, borde = 60º)
+function rebotarEnPaleta(b) {
+  const r = { x: paleta.x, y: PALETA_Y, w: paleta.w, h: PALETA_ALTO };
+  if (b.vy < 0 || !chocarConRect(b, r)) return;
+  const rel = Math.max(-1, Math.min(1, (b.x - (paleta.x + paleta.w / 2)) / (paleta.w / 2)));
+  const ang = rel * ANGULO_MAX;
+  const vel = Math.hypot(b.vx, b.vy);
+  b.vx = vel * Math.sin(ang);
+  b.vy = -vel * Math.cos(ang);
+  b.y = Math.min(b.y, PALETA_Y - BOLA_RADIO);
+}
+
+// Chispas al romper un bloque (solo decoración)
+function explotar(bl) {
+  for (let i = 0; i < 10; i++)
+    particulas.push({
+      x: bl.x + bl.w / 2, y: bl.y + bl.h / 2,
+      vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300,
+      vida: 0.5, color: bl.color,
+    });
+}
+
+// ---------- Actualización por fotograma ----------
+function actualizar(dt) {
+  // Paleta: teclado
+  let dir = 0;
+  if (teclas.ArrowLeft || teclas.KeyA) dir -= 1;
+  if (teclas.ArrowRight || teclas.KeyD) dir += 1;
+  paleta.x += dir * PALETA_VEL * dt;
+  paleta.x = Math.max(0, Math.min(W - paleta.w, paleta.x));
+
+  // Partículas
+  for (const p of particulas) { p.x += p.vx * dt; p.y += p.vy * dt; p.vida -= dt; }
+  particulas = particulas.filter(p => p.vida > 0);
+
+  // Bola esperando el saque: sigue a la paleta
+  if (bola.pegada) {
+    bola.x = paleta.x + paleta.w / 2;
+    saqueEn -= dt;
+    if (saqueEn <= 0) sacar();
+    return;
+  }
+
+  // Movimiento en subpasos para que la bola no atraviese bloques aunque el fotograma sea largo
+  const pasos = Math.ceil(Math.hypot(bola.vx, bola.vy) * dt / (BOLA_RADIO / 2));
+  const sdt = dt / pasos;
+  for (let i = 0; i < pasos; i++) {
+    bola.x += bola.vx * sdt;
+    bola.y += bola.vy * sdt;
+
+    // Paredes izquierda, derecha y superior
+    if (bola.x < BOLA_RADIO) { bola.x = BOLA_RADIO; bola.vx = Math.abs(bola.vx); }
+    if (bola.x > W - BOLA_RADIO) { bola.x = W - BOLA_RADIO; bola.vx = -Math.abs(bola.vx); }
+    if (bola.y < BOLA_RADIO) { bola.y = BOLA_RADIO; bola.vy = Math.abs(bola.vy); }
+
+    rebotarEnPaleta(bola);
+
+    // Bloques: como mucho uno por subpaso, así la bola no rebota dos veces y se queda dentro
+    for (const bl of bloques) {
+      if (bl.vivo && chocarConRect(bola, bl)) {
+        bl.vivo = false;
+        puntos += bl.puntos;
+        explotar(bl);
+        actualizarHUD();
+        if (bloques.every(x => !x.vivo)) return terminar(true);
+        break;
+      }
+    }
+
+    // Bola perdida por abajo
+    if (bola.y - BOLA_RADIO > H) {
+      vidas--;
+      actualizarHUD();
+      if (vidas <= 0) return terminar(false);
+      prepararSaque();
+      return;
+    }
+  }
+}
+
+// ---------- Dibujo ----------
+function dibujar() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Rejilla de fondo sutil
+  ctx.strokeStyle = "#ffffff08";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  if (!bloques) return;
+
+  // Bloques con brillo neón
+  for (const bl of bloques) {
+    if (!bl.vivo) continue;
+    ctx.shadowColor = bl.color; ctx.shadowBlur = 12;
+    ctx.fillStyle = bl.color + "33";
+    ctx.fillRect(bl.x, bl.y, bl.w, bl.h);
+    ctx.strokeStyle = bl.color; ctx.lineWidth = 2;
+    ctx.strokeRect(bl.x + 1, bl.y + 1, bl.w - 2, bl.h - 2);
+  }
+
+  // Partículas
+  for (const p of particulas) {
+    ctx.globalAlpha = p.vida * 2;
+    ctx.fillStyle = p.color; ctx.shadowColor = p.color;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+
+  // Paleta
+  ctx.shadowColor = "#00f0ff"; ctx.shadowBlur = 18;
+  ctx.fillStyle = "#00f0ff";
+  ctx.beginPath();
+  ctx.roundRect(paleta.x, PALETA_Y, paleta.w, PALETA_ALTO, 7);
+  ctx.fill();
+
+  // Bola
+  ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 16;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(bola.x, bola.y, BOLA_RADIO, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Aviso de saque
+  if (bola.pegada && estado === "jugando") {
+    ctx.fillStyle = "#aab";
+    ctx.font = "16px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("ESPACIO o CLIC para lanzar", W / 2, H / 2 + 60);
+  }
+}
+
+// ---------- Bucle principal con deltaTime ----------
+let ultimo = performance.now();
+function bucle(ahora) {
+  // Se limita dt a 0,05 s: si la pestaña estuvo oculta, la bola no da un salto enorme
+  const dt = Math.min((ahora - ultimo) / 1000, 0.05);
+  ultimo = ahora;
+  if (estado === "jugando") actualizar(dt);
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+
+// ---------- Controles ----------
+addEventListener("keydown", e => {
+  teclas[e.code] = true;
+  if (e.code === "KeyP" || e.code === "Escape") { alternarPausa(); e.preventDefault(); }
+  if (e.code === "Space" && estado === "jugando") { sacar(); e.preventDefault(); }
+  if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code) && estado === "jugando") e.preventDefault();
+});
+addEventListener("keyup", e => { teclas[e.code] = false; });
+addEventListener("blur", () => { for (const k in teclas) teclas[k] = false; });
+
+// Ratón dentro del lienzo: centra la paleta en el cursor (convierte de píxeles de pantalla a lógicos)
+lienzo.addEventListener("mousemove", e => {
+  if (estado !== "jugando") return;
+  const r = lienzo.getBoundingClientRect();
+  const x = (e.clientX - r.left) * W / r.width;
+  paleta.x = Math.max(0, Math.min(W - paleta.w, x - paleta.w / 2));
+});
+lienzo.addEventListener("mousedown", () => { if (estado === "jugando") sacar(); });
+
+// Botones
+$("btnPlay").onclick = nuevaPartida;
+$("btnPausa").onclick = alternarPausa;
+$("btnSalir").onclick = irAlMenu;
+$("btnReanudar").onclick = alternarPausa;
+$("btnPausaMenu").onclick = irAlMenu;
+$("btnOtra").onclick = nuevaPartida;
+$("btnFinMenu").onclick = irAlMenu;
+
+// Arranque: preparamos una partida de fondo para que el menú tenga algo detrás
+nuevaPartida();
+cambiarEstado("inicio");
+requestAnimationFrame(bucle);
+</script>
+</body>
+</html>

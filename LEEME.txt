@@ -1,0 +1,12 @@
+USBRAIN - Personal AI Suite
+===========================
+Tu suite de IA personal en un pendrive. Windows 10/11, sin instalar nada.
+
+PARA EMPEZAR
+  1. Doble clic en "USBrain.exe".
+  2. Elige un modelo arriba y pulsa "Levantar" (la primera vez tarda 2-3 minutos).
+  3. Escribe. Para terminar, cierra la ventana.
+
+MANUAL COMPLETO
+  Dentro de USBrain: boton "Manual" (abajo a la izquierda) o tecla F1.
+  Sin abrir USBrain: doble clic en  app\manual.html

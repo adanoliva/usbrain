@@ -1,0 +1,2238 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USBrain</title>
+<link rel="icon" href="/logo.png">
+<style>
+  /* Colores del tema oscuro (el único: no hay tema claro) */
+  :root { --bg:#1c1e21; --side:#141618; --panel:#262a2f; --line:#353a41; --text:#eceae6; --mute:#a09d96; --accent:#29b6f6; --ok:#6bbf73; --warn:#e0b94f; --bad:#e06b5f; --code:#111; }
+  /* Tamaño de letra de Ajustes: zoom de toda la página, compensando el alto y el ancho */
+  :root[data-font="small"] body { zoom:.9; height:calc(100vh / .9); width:calc(100vw / .9); } :root[data-font="large"] body { zoom:1.15; height:calc(100vh / 1.15); width:calc(100vw / 1.15); }
+  /* Botones del pie de la barra lateral y ventana "Acerca de" */
+  .sidefoot { display:flex; gap:6px; margin-top:4px; } .sidefoot button { flex:1; padding:6px 8px; } .sidefoot #aboutBtn { flex:none; }
+  .seth { font-size:14px; color:var(--accent); margin:16px 0 4px; border-bottom:1px solid var(--line); padding-bottom:3px; }
+  .aboutlogo { width:min(320px, 80%); mix-blend-mode:lighten; }
+  .abouttab { width:100%; border-collapse:collapse; font-size:13px; } .abouttab th { text-align:left; color:var(--mute); font-weight:normal; padding:5px 8px 5px 0; width:42%; vertical-align:top; } .abouttab td { padding:5px 0; border-bottom:1px solid var(--line); }
+  .news { margin:8px 0 0; padding-left:20px; font-size:13px; } .news li { margin:3px 0; }
+  /* Base: página, botones y campos */
+  * { box-sizing:border-box; }
+  body { margin:0; height:100vh; display:flex; background:var(--bg); color:var(--text); font:15px/1.6 system-ui, "Segoe UI", sans-serif; }
+  button, select, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:6px 12px; }
+  button:hover { border-color:var(--mute); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  /* Barra lateral: logo, historial de chats */
+  aside { width:260px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:12px; gap:8px; }
+  aside h1 { font-size:22px; margin:2px 4px 10px; display:flex; align-items:center; gap:10px; letter-spacing:.5px; }
+  aside h1 img { width:42px; height:42px; mix-blend-mode:lighten; }   /* el negro del logo se funde con el fondo */
+  aside h1 .wm { width:auto; height:44px; border-radius:0; mix-blend-mode:lighten; }
+  .welcome { text-align:center; margin-top:14vh; color:var(--mute); }
+  .welcome img { width:min(440px, 70%); mix-blend-mode:lighten; display:block; margin:0 auto 18px; }
+  #list { flex:1; overflow:auto; display:flex; flex-direction:column; gap:2px; }
+  .item { display:flex; align-items:center; border-radius:8px; }
+  .item:hover, .item.on { background:var(--panel); }
+  .item button { border:0; background:none; text-align:left; padding:7px 8px; }
+  .item .t { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .item .x { color:var(--mute); visibility:hidden; }
+  .item:hover .x, .item.on .x, .item:hover .e, .item.on .e { visibility:visible; }
+  .item .e { visibility:hidden; font-size:12px; }
+  .expopts { display:flex; flex-direction:column; gap:8px; }
+  .expopts button { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; padding:10px 12px; }
+  .expopts span { font-size:12px; color:var(--mute); }
+  /* Zona principal: cabecera con el selector de modelo, mensajes y caja de escribir */
+  main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  header { display:flex; align-items:center; gap:8px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  select { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px; max-width:320px; }
+  #dot { width:10px; height:10px; border-radius:50%; background:var(--mute); }
+  #st { color:var(--mute); font-size:13px; max-width:300px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header button { white-space:nowrap; }
+  button:disabled { opacity:.4; cursor:default; }
+  /* Mensajes del chat */
+  #msgs { flex:1; overflow:auto; padding:24px 16px; }
+  .msg { max-width:760px; margin:0 auto 18px; overflow-wrap:anywhere; }
+  .user { background:var(--panel); padding:10px 14px; border-radius:12px; width:fit-content; margin-left:auto; margin-right:max(0px, calc((100% - 760px)/2)); white-space:pre-wrap; }
+  .assistant pre { background:var(--code); padding:10px; border-radius:8px; overflow:auto; }
+  .assistant code { background:var(--code); padding:1px 4px; border-radius:4px; font-size:13px; }
+  .assistant pre code { padding:0; }
+  details { margin-bottom:10px; border-left:2px solid var(--line); padding-left:10px; }
+  summary { cursor:pointer; color:var(--mute); font-size:13px; }
+  .think { white-space:pre-wrap; color:var(--mute); font-size:13px; max-height:260px; overflow:auto; }
+  .chk { display:flex; align-items:center; gap:5px; cursor:pointer; }
+  .empty { color:var(--mute); text-align:center; margin-top:20vh; }
+  /* Caja de escribir, adjuntos e imágenes */
+  form { padding:12px 16px 18px; }
+  #clip, #paint, #tplBtn, #mic { border:0; background:none; font-size:18px; padding:4px 6px; align-self:flex-end; }
+  .imgcard img { display:block; max-width:100%; max-height:460px; border-radius:8px; margin:6px 0; }
+  .imgprompt { font-size:13px; color:var(--mute); margin-bottom:4px; overflow-wrap:anywhere; }
+  .card input { flex:1; min-width:0; background:var(--code); border:1px solid var(--line); border-radius:8px; padding:6px 8px; color:var(--text); font:13px ui-monospace, Consolas, monospace; }
+  #att, .files { max-width:760px; margin:0 auto 8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  #att:empty { display:none; }
+  .chip { display:flex; align-items:center; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:13px; }
+  .chip img { height:36px; border-radius:4px; }
+  .chip.big { border-color:var(--warn); color:var(--warn); }
+  .chip button { border:0; background:none; padding:0 2px; color:var(--mute); }
+  .user .files { margin:8px 0 0; justify-content:flex-end; }
+  .user .files img { height:120px; }
+  body.drag::after { content:'Suelta aquí para adjuntar'; position:fixed; inset:12px; border:2px dashed var(--accent); border-radius:16px; display:grid; place-items:center; font-size:20px; background:#0009; pointer-events:none; }
+  .box { max-width:760px; margin:0 auto; display:flex; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:8px; }
+  textarea { flex:1; resize:none; border:0; background:none; outline:none; max-height:200px; padding:6px; }
+  #go { background:var(--accent); border-color:var(--accent); color:#06222f; font-weight:600; align-self:flex-end; }
+  .grp { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+  .grp + .grp { padding-left:12px; border-left:1px solid var(--line); }
+  /* Ventanas (dialog) */
+  dialog { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:14px; width:min(720px, 94vw); padding:20px; }
+  dialog::backdrop { background:#000a; }
+  dialog h2 { margin:0 0 12px; font-size:18px; }
+  dialog label { display:block; font-size:13px; color:var(--mute); margin:12px 0 4px; }
+  dialog input, dialog textarea { width:100%; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px; color:var(--text); font:inherit; max-height:none; resize:vertical; }
+  dialog .row { display:flex; gap:8px; align-items:center; margin-top:14px; }
+  dialog .hint { font-size:12px; color:var(--mute); }
+  #tok { margin-right:auto; font-size:13px; color:var(--mute); }
+  /* Avisos flotantes (toast) y confirmación */
+  #toasts { position:fixed; right:16px; bottom:96px; display:flex; flex-direction:column; gap:8px; z-index:10; max-width:min(420px, 90vw); }
+  .toast { display:flex; gap:10px; align-items:flex-start; background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:10px; padding:10px 12px; box-shadow:0 6px 24px #0008; animation:tin .2s ease-out; }
+  .toast.error { border-left-color:var(--bad); }
+  .toast.info { border-left-color:var(--accent); }
+  .toast p { margin:0; flex:1; font-size:14px; }
+  .toast button { border:0; background:none; padding:0 2px; color:var(--mute); }
+  @keyframes tin { from { opacity:0; transform:translateY(8px); } }
+  #askDlg { width:min(420px, 92vw); }
+  #askDlg p { margin:0 0 6px; }
+  .danger { background:var(--bad); border-color:var(--bad); color:#fff; font-weight:600; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#06222f; font-weight:600; }
+  /* Proyectos */
+  .projbar { display:flex; align-items:center; gap:6px; padding:8px 4px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .projbar label { font-size:13px; color:var(--mute); white-space:nowrap; }
+  .projbar select { flex:1; min-width:0; }
+  .projbar button { padding:4px 8px; }
+  #pjPath { font-family:ui-monospace, Consolas, monospace; font-size:13px; flex:1; overflow-wrap:anywhere; color:var(--mute); }
+  dialog label.chk { display:flex; color:var(--text); font-size:14px; margin-top:14px; }
+  dialog label .hint { font-size:12px; }
+  .ctxlist { display:flex; flex-direction:column; gap:4px; }
+  .ctxlist:empty::before { content:'(ninguno: se usará USBRAIN.md o README.md si existen)'; font-size:13px; color:var(--mute); }
+  .ctxitem { display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:13px; }
+  .ctxitem code { flex:1; overflow-wrap:anywhere; }
+  .ctxitem .tk { color:var(--mute); white-space:nowrap; }
+  .ctxitem button { border:0; background:none; padding:0 4px; color:var(--mute); }
+  dialog label.chk input { width:auto; }
+  /* Actividad de la IA en el proyecto y tarjetas de cambios con sus diferencias */
+  .act { max-width:760px; margin:0 auto 6px; font-size:13px; color:var(--mute); }
+  .act code { background:var(--code); padding:1px 4px; border-radius:4px; }
+  .card { max-width:760px; margin:0 auto 14px; border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:10px; padding:10px 12px; background:var(--panel); }
+  .card.ok { border-left-color:var(--ok); } .card.no { border-left-color:var(--bad); }
+  .card .row { display:flex; gap:8px; align-items:center; margin-top:8px; }
+  .diff { background:var(--code); border-radius:8px; padding:8px; max-height:360px; overflow:auto; font:12px/1.45 ui-monospace, Consolas, monospace; white-space:pre; margin:8px 0 0; }
+  .diff .a { color:#7ee787; background:#12261a; display:block; } .diff .d { color:#ff7b72; background:#2a1414; display:block; } .diff .s { color:var(--mute); display:block; }
+  /* Medidor de memoria, mensajes compactados y comparar modelos */
+  .box:has(textarea:disabled) { opacity:.5; }
+  .mem { max-width:760px; margin:6px auto 0; font-size:12px; color:var(--mute); text-align:right; }
+  .mem:empty { display:none; }
+  .mem { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
+  .mem button { padding:2px 10px; font-size:12px; }
+  .old { opacity:.45; }
+  .cmp { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .cmpcol { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--panel); min-width:0; overflow-wrap:anywhere; }
+  .cmpcol.picked { border-color:var(--accent); }
+  .cmpcol .row { margin-top:8px; }
+  .msg.assistant:has(.cmp) { max-width:1000px; }
+  @media (max-width:800px) { .cmp { grid-template-columns:1fr; } }
+  /* Dictado y leer en voz alta */
+  #mic.rec { color:#fff; background:var(--bad); border-radius:8px; font-size:13px; font-variant-numeric:tabular-nums; }
+  .msg.assistant { position:relative; }
+  .speak { position:absolute; right:-36px; bottom:0; border:0; background:none; padding:2px 6px; opacity:0; font-size:15px; }
+  .msg.assistant:hover .speak, .speak.on, .speak:focus-visible { opacity:1; }
+  @media (max-width:900px) { .speak { position:static; opacity:.6; } }
+  /* Menú de plantillas (botón 📝 o "/") */
+  form { position:relative; }
+  .tplmenu { position:absolute; bottom:calc(100% - 6px); left:50%; transform:translateX(-50%); width:min(560px, 92%); max-height:320px; overflow:auto; background:var(--side); border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 8px 30px #000a; z-index:5; display:flex; flex-direction:column; gap:2px; }
+  .tplmenu[hidden] { display:none; }
+  .tplmenu button { display:flex; flex-direction:column; align-items:flex-start; text-align:left; border:0; background:none; padding:6px 10px; border-radius:8px; gap:1px; }
+  .tplmenu button:hover, .tplmenu button.sel { background:var(--panel); }
+  .tplmenu span { font-size:12px; color:var(--mute); }
+  .tplmenu .manage { color:var(--accent); border-top:1px solid var(--line); border-radius:0 0 8px 8px; margin-top:2px; }
+  /* Buscar en el historial */
+  .hsearch { position:relative; }
+  .hsearch input { width:100%; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 28px 6px 9px; color:var(--text); font:inherit; font-size:13px; }
+  .hsearch input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .hsearch button { position:absolute; right:4px; top:50%; transform:translateY(-50%); border:0; background:none; padding:2px 6px; color:var(--mute); }
+  .sres { border-bottom:1px solid var(--line); padding:4px 0; }
+  .sres button { display:block; width:100%; text-align:left; border:0; background:none; padding:4px 8px; border-radius:6px; }
+  .sres button:hover { background:var(--panel); }
+  .sres .stitle { font-weight:600; font-size:14px; }
+  .sres .shit { font-size:12px; color:var(--mute); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .sres .shit span { color:var(--accent); }
+  mark { background:#29b6f655; color:var(--text); border-radius:3px; padding:0 1px; }
+  .flash { animation:flash 2.2s ease-out; border-radius:12px; }
+  @keyframes flash { 0%, 40% { box-shadow:0 0 0 3px var(--accent); } 100% { box-shadow:0 0 0 3px transparent; } }
+  /* Descargar modelos de Hugging Face */
+  #hfDlg { width:min(860px, 94vw); }
+  .hfres { max-height:48vh; overflow:auto; margin-top:10px; display:flex; flex-direction:column; gap:4px; }
+  .hfrow { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; }
+  .hfrow span { font-size:12px; color:var(--mute); }
+  .hfrow { border-left:4px solid var(--line); }  .hfrow.ok { border-left-color:var(--ok); }  .hfrow.mid { border-left-color:var(--warn); }  .hfrow.no { border-left-color:var(--bad); }
+  .hfrow .fitline { color:var(--text); }  .hfrow .nochat { color:var(--warn); }
+  .hffile { display:flex; gap:10px; align-items:center; justify-content:space-between; border:1px solid var(--line); border-left:4px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--panel); }
+  .hffile.ok { border-left-color:var(--ok); } .hffile.mid { border-left-color:var(--warn); } .hffile.no { border-left-color:var(--bad); opacity:.75; }
+  .hffile code { overflow-wrap:anywhere; }
+  .hfbtns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; flex:none; }
+  .star { color:var(--warn); font-size:12px; }
+  .hfjob { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-bottom:8px; background:var(--panel); }
+  .hfjob progress { width:100%; height:8px; accent-color:var(--accent); }
+  .hfjob.ok { border-left:4px solid var(--ok); } .hfjob.error { border-left:4px solid var(--bad); }
+  #dlInd { font-size:12px; color:var(--accent); white-space:nowrap; }
+  /* Manual dentro de la app */
+  #help { margin-top:4px; }
+  #helpDlg { width:min(1100px, 94vw); height:90vh; padding:0; overflow:hidden; }
+  #helpDlg[open] { display:flex; flex-direction:column; }
+  .helpbar { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--side); }
+  .helpbar strong { margin-right:auto; }
+  .helpbar a { color:var(--accent); text-decoration:none; font-size:18px; }
+  .helpbar button { border:0; background:none; font-size:16px; }
+  #helpFrame { flex:1; width:100%; border:0; background:var(--bg); }
+  /* Resumen de un chat compactado y origen de la respuesta (online, Claude) */
+  .sumcard { border-left-color:var(--accent); }
+  .sumcard summary { color:var(--accent); font-size:13px; }
+  .sumtext { margin-top:8px; font-size:14px; }
+  .via { font-size:12px; color:var(--accent); margin-bottom:4px; }
+  /* Ventana estrecha: se oculta la barra lateral */
+  @media (max-width:700px) { aside { display:none; } }
+</style>
+</head>
+<body>
+<!-- Barra lateral: nuevo chat, proyecto, buscador, historial y botones de ajustes, manual y acerca de -->
+<aside>
+  <h1><img src="/logo.png" alt=""><img class="wm" src="/wordmark.png" alt="USBrain"></h1>
+  <button id="new">+ Nuevo chat</button>
+  <div class="projbar">
+    <label for="proj">📁 Proyecto</label>
+    <select id="proj"></select>
+    <button id="editProj" title="Crear o editar proyectos" aria-label="Crear o editar proyectos">⚙</button>
+  </div>
+  <div class="hsearch"><input id="hsearch" type="search" placeholder="🔍 Buscar en los chats" aria-label="Buscar en los chats" autocomplete="off"><button id="hsearchClear" hidden aria-label="Borrar la búsqueda">✕</button></div>
+  <nav id="list" aria-label="Historial de chats"></nav>
+  <div class="sidefoot"><button id="settingsBtn" title="Ajustes de USBrain">⚙ Ajustes</button><button id="help" title="Manual de USBrain (F1)">❓ Manual</button><button id="aboutBtn" title="Acerca de USBrain" aria-label="Acerca de USBrain">ℹ️</button></div>
+</aside>
+<!-- Zona principal -->
+<main>
+  <!-- Cabecera: modelo (elegir, carpetas, online, descargar, levantar), estado, perfil, razonar, opciones de Claude y comparar -->
+  <header>
+    <span class="grp">
+    <label for="model">Modelo</label>
+    <select id="model"></select>
+    <button id="dirs" title="Carpetas del PC con modelos (.gguf)" aria-label="Carpetas de modelos">📂</button>
+    <button id="cloud" title="Servicios online gratuitos (Groq, Gemini, OpenRouter...)" aria-label="Servicios online">☁️</button>
+    <button id="hfBtn" title="Buscar y descargar modelos de Hugging Face" aria-label="Descargar modelos">⬇️</button>
+    <button id="load" title="Si ya hay uno abierto, se cierra antes">Levantar</button>
+    <button id="unload" title="Libera la memoria de la gráfica y la RAM">Cerrar modelo</button>
+    <span id="dot" aria-hidden="true"></span><span id="st" role="status">...</span><span id="dlInd" aria-live="polite"></span></span>
+    <span class="grp">
+    <label for="prof">Perfil</label>
+    <select id="prof"></select>
+    <button id="editProf" title="Crear o editar perfiles">Editar perfiles</button>
+    <label class="chk" title="El modelo piensa antes de responder: mejor en código, cálculo y lógica, pero más lento"><input type="checkbox" id="think"> Razonar</label>
+    <span id="cliCtl" style="display:none">
+      <label for="effort">Esfuerzo</label>
+      <select id="effort" title="Cuánto piensa Claude antes de responder: más esfuerzo = mejores respuestas en cosas difíciles, pero más lento y gasta más de tu suscripción">
+        <option value="low">Bajo</option><option value="medium" selected>Medio</option><option value="high">Alto</option><option value="xhigh">Muy alto</option><option value="max">Máximo</option>
+      </select>
+      <label for="mode">Modo</label>
+      <select id="mode">
+        <option value="plan">Solo lectura</option><option value="edit">Editar archivos</option>
+      </select>
+    </span>
+    <label id="cmpLbl" for="cmp">🔄 Comparar con</label><select id="cmp" style="max-width:200px"><option value="">(no)</option></select></span>
+  </header>
+  <!-- Ventana de perfiles: instrucciones y ejemplos de estilo -->
+  <dialog id="dlg" aria-labelledby="dlgT">
+    <h2 id="dlgT">Perfiles</h2>
+    <div class="row" style="margin-top:0">
+      <select id="pSel" aria-label="Perfil a editar"></select>
+      <button id="pNew">+ Nuevo</button>
+    </div>
+    <label for="pName">Nombre</label>
+    <input id="pName" placeholder="LinkedIn (mi estilo)">
+    <label for="pInst">Instrucciones: cómo quieres que responda</label>
+    <textarea id="pInst" rows="6"></textarea>
+    <label for="pEx">Ejemplos tuyos para imitar (opcional, sepáralos con una línea ---)</label>
+    <textarea id="pEx" rows="9" placeholder="Pega aquí 3-5 textos tuyos (publicaciones, correos, código...).&#10;---&#10;Separa cada uno con una línea que solo tenga ---"></textarea>
+    <p class="hint">Imita el estilo de los ejemplos, no copia su contenido. Con 3–5 ejemplos suele bastar.</p>
+    <div class="row">
+      <span id="tok"></span>
+      <button id="pDel">Borrar</button>
+      <button id="pClose">Cerrar</button>
+      <button id="pSave" style="background:var(--accent);border-color:var(--accent);color:#06222f;font-weight:600">Guardar</button>
+    </div>
+  </dialog>
+  <!-- Ventana de proyectos: carpeta, permiso de escritura y archivos de contexto -->
+  <dialog id="pjDlg" aria-labelledby="pjT">
+    <h2 id="pjT">Proyectos</h2>
+    <div class="row" style="margin-top:0">
+      <select id="pjSel" aria-label="Proyecto a editar"></select>
+      <button id="pjNew">+ Nuevo</button>
+    </div>
+    <label for="pjName">Nombre</label>
+    <input id="pjName" placeholder="Cosecha Lunar">
+    <label>Carpeta</label>
+    <div class="row" style="margin-top:0"><span id="pjPath">(ninguna)</span><button id="pjPick">Elegir carpeta…</button></div>
+    <label class="chk"><input type="checkbox" id="pjWrite"> Permitir que la IA cree y modifique archivos</label>
+    <p class="hint">La IA solo puede tocar esta carpeta. Siempre puede leer; para escribir necesita este permiso y, además, <b>cada cambio te lo enseña antes y tú lo aceptas o rechazas</b>. Nunca borra archivos, y antes de modificar uno guarda una copia en el pendrive (carpeta proyectos).</p>
+    <label>Archivos de contexto <span class="hint">— la IA los lee al empezar cada chat del proyecto</span></label>
+    <div id="pjCtx" class="ctxlist"></div>
+    <div class="row" style="margin-top:6px">
+      <select id="pjAddSel" aria-label="Archivo del proyecto para añadir como contexto" style="flex:1;min-width:0"></select>
+      <button id="pjAdd">Añadir</button>
+    </div>
+    <label>Notas del proyecto (USBRAIN.md) <span class="hint">— qué es, cómo está organizado, qué falta por hacer</span></label>
+    <div class="row" style="margin-top:0">
+      <button id="pjNotes">✍️ Escribir a mano</button>
+      <button id="pjGen" title="Abre un chat en el que la IA revisa la carpeta y te propone el archivo">🤖 Generar con IA</button>
+      <span id="pjNotesSt" class="hint"></span>
+    </div>
+    <div class="row">
+      <button id="pjDel" style="margin-right:auto">Borrar</button>
+      <button id="pjClose">Cerrar</button>
+      <button id="pjSave" class="primary">Guardar</button>
+    </div>
+  </dialog>
+  <!-- Ventana para escribir las notas USBRAIN.md a mano -->
+  <dialog id="notesDlg" aria-labelledby="notesT">
+    <h2 id="notesT">Notas del proyecto · USBRAIN.md</h2>
+    <p class="hint" style="margin-top:0">Escribe lo que la IA debe saber. Se guarda como <b>USBRAIN.md</b> en la carpeta del proyecto y se lee al empezar cada chat.</p>
+    <textarea id="notesTxt" rows="18" spellcheck="true" style="font-family:ui-monospace, Consolas, monospace; font-size:13px"></textarea>
+    <div class="row">
+      <span id="notesTok" class="hint" style="margin-right:auto"></span>
+      <button id="notesClose">Cancelar</button>
+      <button id="notesSave" class="primary">Guardar notas</button>
+    </div>
+  </dialog>
+  <!-- Ventana de carpetas del PC con modelos -->
+  <dialog id="dirsDlg" aria-labelledby="dirsT">
+    <h2 id="dirsT">Carpetas de modelos del PC</h2>
+    <p class="hint" style="margin-top:0">Además de los modelos del pendrive, USBrain puede usar los <b>.gguf</b> que tengas en el PC (de LM Studio, descargados a mano...). Se buscan también en subcarpetas. Cargan mucho más rápido que desde el pendrive y no ocupan espacio en él.</p>
+    <div id="dirsList" class="ctxlist"></div>
+    <div class="row"><button id="dirsAdd">+ Añadir carpeta…</button></div>
+    <div id="dirsSugg"></div>
+    <p class="hint">Si usas el pendrive en otro PC, las carpetas que no existan allí simplemente no aparecen. Los modelos de <b>Ollama</b> no sirven directamente (los guarda con nombres cifrados).</p>
+    <div class="row"><span style="margin-right:auto"></span><button id="dirsClose" class="primary">Hecho</button></div>
+  </dialog>
+  <!-- Ventana de servicios online (Groq, Gemini, OpenRouter...) -->
+  <dialog id="cloudDlg" aria-labelledby="cloudT">
+    <h2 id="cloudT">Servicios online</h2>
+    <p class="hint" style="margin-top:0">Modelos en internet, normalmente mucho más potentes que los locales. Necesitas una <b>clave gratuita</b> del servicio (te registras en su web, sin tarjeta). <b>Lo que envíes sale de tu PC</b> y algunos servicios gratuitos pueden usarlo para mejorar sus modelos.</p>
+    <div id="cloudList" class="ctxlist"></div>
+    <label for="cloudPreset">Añadir servicio</label>
+    <div class="row" style="margin-top:0">
+      <select id="cloudPreset" style="flex:1"></select>
+      <a id="cloudKeyLink" href="#" target="_blank" rel="noopener" style="color:var(--accent);font-size:13px;white-space:nowrap">Conseguir clave gratis ↗</a>
+    </div>
+    <label for="cloudName">Nombre</label><input id="cloudName">
+    <label for="cloudBase">Dirección del servicio</label><input id="cloudBase" spellcheck="false">
+    <label for="cloudKey">Clave (API key)</label><input id="cloudKey" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave">
+    <p class="hint">La clave se guarda en el pendrive (config.json) y la app no vuelve a mostrarla. Si pierdes el pendrive, anúlala desde la web del servicio.</p>
+    <div class="row">
+      <span style="margin-right:auto"></span>
+      <button id="cloudClose">Cerrar</button>
+      <button id="cloudSave" class="primary">Guardar y probar</button>
+    </div>
+  </dialog>
+  <!-- Ventana para crear imágenes con Pollinations -->
+  <dialog id="imgDlg" aria-labelledby="imgT">
+    <h2 id="imgT">🎨 Crear imagen</h2>
+    <p class="hint" style="margin-top:0">Se genera online con <b>Pollinations</b> (gratis). La descripción sale de tu PC. Funciona mejor en inglés: <b>✨ Mejorar descripción</b> la traduce y la afina con el modelo que tengas elegido.</p>
+    <label for="imgPrompt">Descripción</label>
+    <textarea id="imgPrompt" rows="5" placeholder="Ej.: retrato pixel art de una superviviente, estilo RPG de 16 bits, ambiente oscuro"></textarea>
+    <div class="row"><button id="imgImprove">✨ Mejorar descripción</button><span id="imgImproveSt" class="hint"></span></div>
+    <label for="imgSize">Tamaño</label>
+    <select id="imgSize">
+      <option value="1024x1024">Cuadrada (1024 × 1024)</option><option value="1344x768">Horizontal (1344 × 768)</option>
+      <option value="768x1344">Vertical (768 × 1344)</option><option value="512x512">Pequeña (512 × 512)</option>
+    </select>
+    <details style="margin-top:12px"><summary>Clave de Pollinations (opcional)</summary>
+      <p class="hint">Sin clave: 1 imagen cada 45 segundos y puede llevar marca de agua. Con una clave gratuita de <a href="https://enter.pollinations.ai" target="_blank" rel="noopener" style="color:var(--accent)">enter.pollinations.ai</a> se quitan las dos cosas.</p>
+      <div class="row" style="margin-top:0"><input id="imgKey" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave (opcional)"><button id="imgKeySave">Guardar</button></div>
+      <span id="imgKeySt" class="hint"></span>
+    </details>
+    <div class="row"><span style="margin-right:auto"></span><button id="imgClose">Cancelar</button><button id="imgGo" class="primary">Generar</button></div>
+  </dialog>
+  <!-- Manual dentro de la app (manual.html en un marco) -->
+  <dialog id="helpDlg" aria-label="Manual de USBrain">
+    <div class="helpbar"><strong>Manual de USBrain</strong><a href="manual.html" target="_blank" rel="noopener" title="Abrir en una ventana aparte">↗</a><button id="helpClose" aria-label="Cerrar el manual">✕</button></div>
+    <iframe id="helpFrame" title="Manual de USBrain"></iframe>
+  </dialog>
+  <!-- Ventana para buscar y descargar modelos de Hugging Face -->
+  <dialog id="hfDlg" aria-labelledby="hfT">
+    <h2 id="hfT">⬇️ Descargar modelos</h2>
+    <p class="hint" id="hfHw" style="margin-top:0"></p>
+    <div id="hfDl"></div>
+    <div class="row" style="margin-top:0">
+      <input id="hfQ" type="search" placeholder="Busca un modelo: qwen, llama, gemma, mistral…" aria-label="Buscar modelos en Hugging Face" style="flex:1">
+      <button id="hfGo" class="primary">Buscar</button>
+    </div>
+    <div id="hfRes" class="hfres"></div>
+    <!-- Enlaces externos para comparar modelos antes de descargar (se abren en el navegador) -->
+    <details style="margin-top:12px"><summary>📊 Comparativas y rankings (enlaces externos)</summary>
+      <ul class="hint" style="margin:8px 0 0;padding-left:20px;line-height:1.7">
+        <li><a href="https://artificialanalysis.ai/models/open-source" target="_blank" rel="noopener" style="color:var(--accent)">Artificial Analysis ↗</a>: calidad, velocidad y tamaño de los modelos abiertos, con gráficas.</li>
+        <li><a href="https://lmarena.ai/leaderboard" target="_blank" rel="noopener" style="color:var(--accent)">LMArena ↗</a>: ranking por votos de usuarios que comparan respuestas a ciegas.</li>
+        <li><a href="https://aider.chat/docs/leaderboards/" target="_blank" rel="noopener" style="color:var(--accent)">Aider ↗</a>: qué modelos programan mejor (útil para usbrain).</li>
+        <li><a href="https://huggingface.co/models?library=gguf&sort=trending" target="_blank" rel="noopener" style="color:var(--accent)">Hugging Face, lo más popular en GGUF ↗</a>: lo que más se está descargando ahora.</li>
+        <li><a href="https://www.reddit.com/r/LocalLLaMA/" target="_blank" rel="noopener" style="color:var(--accent)">r/LocalLLaMA ↗</a>: opiniones y pruebas reales de gente con PCs normales.</li>
+      </ul>
+      <p class="hint" style="margin:6px 0 0">Los rankings miden la versión completa; aquí se usan versiones comprimidas (Q4…), algo peores. Fíjate en la valoración "Cabe/No cabe" de cada archivo.</p>
+    </details>
+    <details id="hfMine" style="margin-top:12px"><summary>Mis modelos (borrar para liberar espacio)</summary><div id="hfMineList" class="ctxlist" style="margin-top:8px"></div></details>
+    <div class="row"><span class="hint" style="margin-right:auto">Los modelos vienen de <b>Hugging Face</b>. Solo se muestran los de formato .gguf.</span><button id="hfClose">Cerrar</button></div>
+  </dialog>
+  <!-- Ventana para exportar un chat (Markdown, Word o PDF) -->
+  <dialog id="expDlg" aria-labelledby="expT" style="width:min(480px, 92vw)">
+    <h2 id="expT">📤 Exportar chat</h2>
+    <div class="expopts">
+      <button data-fmt="md"><b>📝 Markdown (.md)</b><span>Texto con formato. Para archivarlo o llevarlo a otras herramientas.</span></button>
+      <button data-fmt="docx"><b>📄 Word (.docx)</b><span>Para editarlo o compartirlo. Las imágenes no se incluyen.</span></button>
+      <button data-fmt="pdf"><b>🖨️ PDF</b><span>Con imágenes. Se abre la ventana de imprimir: elige <b>Guardar como PDF</b>.</span></button>
+    </div>
+    <div class="row"><span style="margin-right:auto" class="hint">Se guarda en tu carpeta de Descargas.</span><button id="expClose">Cerrar</button></div>
+  <!-- Ventana de plantillas (el cierre del anterior va en la misma línea) -->
+  </dialog>  <dialog id="tplDlg" aria-labelledby="tplT">
+    <h2 id="tplT">📝 Plantillas</h2>
+    <div class="row" style="margin-top:0"><select id="tplSel" aria-label="Plantilla a editar" style="flex:1"></select><button id="tplNew">+ Nueva</button></div>
+    <label for="tplName">Nombre</label><input id="tplName" placeholder="Resume en 5 puntos">
+    <label for="tplText">Texto que se inserta</label><textarea id="tplText" rows="8" placeholder="Resume en 5 puntos clave:&#10;&#10;"></textarea>
+    <p class="hint">Consejo: termina el texto con una línea en blanco para escribir o pegar debajo lo que quieras. En la caja de mensajes, escribe <b>/</b> y el nombre para insertarla rápido.</p>
+    <div class="row"><button id="tplDel" style="margin-right:auto">Borrar</button><button id="tplClose">Cerrar</button><button id="tplSave" class="primary">Guardar</button></div>
+  <!-- Ventana de ajustes (el cierre del anterior va en la misma línea) -->
+  </dialog>  <dialog id="setDlg" aria-labelledby="setT" style="width:min(600px, 94vw)">
+    <h2 id="setT">⚙ Ajustes</h2>
+    <p class="hint" style="margin-top:0">Se guardan en el pendrive (van contigo a cualquier PC) y se aplican al momento.</p>
+    <h3 class="seth">Modelo</h3>
+    <label class="chk"><input type="checkbox" data-set="rememberModel"> Recordar el último modelo que levanté</label>
+    <label class="chk"><input type="checkbox" data-set="autoLoad"> Levantarlo solo al abrir USBrain</label>
+    <label class="chk"><input type="checkbox" data-set="rememberProfile"> Recordar el perfil y la casilla "Razonar"</label>
+    <h3 class="seth">Rendimiento <span class="hint">— se aplica la próxima vez que pulses Levantar</span></h3>
+    <label for="setCtx">Memoria de cada chat</label>
+    <select id="setCtx" data-set="ctx" style="width:100%; max-width:none">
+      <option value="8192">8.192 tokens (unas 20 páginas): más rápido</option>
+      <option value="16384">16.384 tokens (unas 40 páginas): recomendado</option>
+      <option value="32768">32.768 tokens (unas 80 páginas): más lento y gasta más memoria</option>
+    </select>
+    <label for="setGpu">Uso de la tarjeta gráfica</label>
+    <select id="setGpu" data-set="gpu" style="width:100%; max-width:none">
+      <option value="-1">Automático (recomendado)</option>
+      <option value="99">Todo en la gráfica (lo más rápido, si el modelo cabe)</option>
+      <option value="0">Solo el procesador (si un PC da problemas con la gráfica)</option>
+    </select>
+    <h3 class="seth">Voz para leer en voz alta</h3>
+    <div class="row" style="margin-top:0"><select id="setVoice" data-set="voice" style="flex:1" aria-label="Voz"></select><button id="setVoiceTry">▶ Probar</button></div>
+    <label for="setRate">Velocidad: <b id="setRateV"></b></label>
+    <input id="setRate" data-set="rate" type="range" min="0.7" max="1.5" step="0.05">
+    <h3 class="seth">Apariencia</h3>
+    <div class="row" style="margin-top:0">
+      <label for="setFont" style="margin:0">Tamaño de letra</label><select id="setFont" data-set="font"><option value="small">Pequeña</option><option value="normal">Normal</option><option value="large">Grande</option></select>
+    </div>
+    <h3 class="seth">Terminal</h3>
+    <label class="chk"><input type="checkbox" id="setCliPath"> Usar el comando <code>usbrain</code> desde cualquier terminal de este PC</label>
+    <p class="hint" style="margin:2px 0 0">Un agente como Claude Code pero con el modelo del pendrive: abre una terminal en la carpeta de tu proyecto y escribe <code>usbrain</code>. Este ajuste es de este PC (en otro PC hay que activarlo allí). Las terminales que ya estaban abiertas no lo ven: abre una nueva.</p>
+    <h3 class="seth">Copia de seguridad</h3>
+    <p class="hint" style="margin:0">Guarda en un .zip tus chats, perfiles, plantillas, proyectos y ajustes (sin los modelos). Ojo: incluye tus claves de los servicios online.</p>
+    <div class="row"><button id="backupBtn">💾 Hacer copia…</button><button id="restoreBtn">♻️ Restaurar copia…</button><span id="backupSt" class="hint" style="flex:1"></span></div>
+    <div class="row"><span style="margin-right:auto"></span><button id="setClose" class="primary">Hecho</button></div>
+  </dialog>
+  <!-- Ventana "Acerca de": versión, componentes, novedades y actualizar el motor -->
+  <dialog id="aboutDlg" aria-labelledby="aboutT" style="width:min(580px, 94vw)">
+    <div style="text-align:center"><img src="/wordmark.png" alt="USBrain" class="aboutlogo"><h2 id="aboutT" style="margin:4px 0 10px">Versión <span id="aboutVer"></span></h2></div>
+    <table class="abouttab" id="aboutComp"></table>
+    <div class="row"><button id="koboldCheck">🔄 Buscar actualización del motor</button><span id="koboldSt" class="hint" style="flex:1"></span></div>
+    <details style="margin-top:12px"><summary>Novedades de la versión 1.0.0</summary><ul id="aboutNews" class="news"></ul></details>
+    <div class="row"><span class="hint" style="margin-right:auto">USBrain · Personal AI Suite</span><button id="aboutClose" class="primary">Cerrar</button></div>
+  </dialog>
+  <div id="msgs"></div>
+  <form id="f">
+    <div id="att" aria-live="polite"></div>
+    <div id="tplMenu" class="tplmenu" hidden role="menu" aria-label="Plantillas"></div>
+    <div class="box">
+      <button type="button" id="clip" title="Adjuntar archivo: texto, código, Word, PDF o imagen (también puedes arrastrarlo o pegarlo)" aria-label="Adjuntar archivo">📎</button>
+      <input type="file" id="file" multiple hidden>
+      <button type="button" id="paint" title="Crear una imagen con IA (Pollinations, online)" aria-label="Crear imagen">🎨</button>
+      <button type="button" id="tplBtn" title="Plantillas: textos guardados (o escribe / al principio)" aria-label="Plantillas">📝</button>
+      <button type="button" id="mic" aria-label="Dictar por voz" disabled>🎤</button>
+      <textarea id="input" rows="1" placeholder="Escribe un mensaje (Enter envía, Mayús+Enter salto de línea)" aria-label="Mensaje"></textarea>
+      <button id="go" type="submit">Enviar</button>
+    </div>
+    <div id="mem" class="mem" aria-live="polite"></div>
+  </form>
+</main>
+<div id="toasts" aria-live="assertive"></div>
+<!-- Confirmación con el estilo de la app (sustituye al confirm del navegador) -->
+<dialog id="askDlg" aria-labelledby="askT"><p id="askT"></p><div class="row"><button id="askNo">Cancelar</button><button id="askYes" class="danger">Borrar</button></div></dialog>
+<!-- Toda la lógica de la interfaz -->
+<script>
+const K = 'http://localhost:5001';   // KoboldCpp
+// Atajo: primer elemento que cumple un selector CSS
+const $ = s => document.querySelector(s);
+// Estado global: chat abierto, petición en curso (para Parar), estado del motor, modelo cargado, perfiles, visión, adjuntos pendientes, lista de modelos, memoria del modelo, servicio online y si es Claude Code
+let cur = null, ctrl = null, state = 'off', loaded = null, profiles = [], vision = false, pending = [], models = [], ctxMax = 16384, online = null, cliActive = false;
+
+// --- Avisos propios (en vez de los "localhost:8080 dice..." del navegador) ---
+// Muestra un aviso flotante de tipo error, warn o info, que se cierra solo
+function toast(msg, kind = 'warn') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind; t.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  t.innerHTML = `<span aria-hidden="true">${{ error: '⛔', warn: '⚠️', info: 'ℹ️' }[kind]}</span><p></p><button aria-label="Cerrar aviso">✕</button>`;
+  t.querySelector('p').textContent = msg;
+  const close = () => t.remove();
+  t.querySelector('button').onclick = close;
+  setTimeout(close, kind === 'error' ? 12000 : 7000);
+  // Las ventanas (dialog) tapan todo lo demás: los avisos se meten en la ventana abierta para verse delante
+  const host = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+  if ($('#toasts').parentNode !== host) host.append($('#toasts'));
+  $('#toasts').append(t);
+}
+function ask(msg, yes = 'Borrar') {   // confirmación con el estilo de la app; devuelve true/false
+  $('#askT').textContent = msg; $('#askYes').textContent = yes;
+  return new Promise(ok => {
+    const done = v => { $('#askDlg').close(); ok(v); };
+    $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false);
+    $('#askDlg').oncancel = () => ok(false);
+    $('#askDlg').showModal(); $('#askNo').focus();
+  });
+}
+// Cualquier error no previsto acaba en un aviso legible, nunca en silencio
+addEventListener('unhandledrejection', e => { e.preventDefault(); toast(friendly(e.reason), 'error'); });
+// Traduce un error técnico a un mensaje para el usuario
+function friendly(e) {
+  const m = String(e && e.message || e);
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No hay conexión con USBrain. Cierra esta ventana y vuelve a abrir USBrain.exe.';
+  return m;
+}
+
+// Llama al servidor y devuelve el JSON; si falla, lanza un error con el mensaje del servidor
+async function api(p, o = {}) {
+  let r;
+  try { r = await fetch(p, { ...o, headers: { 'Content-Type': 'application/json' } }); }
+  catch (e) { throw new Error(friendly(e)); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Algo ha fallado (código ${r.status}).`);
+  return j;
+}
+
+// Escapa el HTML de un texto antes de meterlo en la página
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+// ponytail: markdown mínimo (código, negrita, títulos, listas); librería completa si hace falta tablas
+function md(t) {
+  return esc(t).split('```').map((p, i) => i % 2
+    ? '<pre><code>' + p.replace(/^[\w+-]*\n/, '') + '</code></pre>'
+    : p.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+       .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+       .replace(/^#{1,3} (.*)$/gm, '<b>$1</b>')
+       .replace(/^\s*[-*] /gm, '• ')
+       .replace(/\n/g, '<br>')
+  ).join('');
+}
+
+// Dibuja todos los mensajes del chat abierto (o la bienvenida si está vacío)
+function render() {
+  const box = $('#msgs');
+  if (!cur || !cur.messages.length) { box.innerHTML = '<div class="welcome"><img src="/wordmark.png" alt="USBrain">¿En qué puedo ayudarte?</div>'; return; }
+  const cut = lastSummaryIdx(cur.messages);
+  box.innerHTML = cur.messages.map((m, i) => (i < cut ? '<div class="old">' : '') + (
+    m.role === 'summary' ? summaryHtml(m)
+    : m.role === 'image' ? imageHtml(m, i)
+    : m.role === 'tool' ? toolHtml(m)
+    : m.role === 'assistant' && m.tool_calls && !m.content.trim() && !m.think ? ''
+    : `<div class="msg ${m.role}">${m.role === 'user' ? esc(m.content) + filesHtml(m.files) : answer(m) + (m.role === 'assistant' && (m.content || '').trim() && !(ctrl && i === cur.messages.length - 1) ? `<button class="speak${speakingIdx === i ? ' on' : ''}" data-speak="${i}" title="Leer en voz alta" aria-label="Leer en voz alta">${speakingIdx === i ? '⏹' : '🔊'}</button>` : '')}</div>`) + (i < cut ? '</div>' : '')).map((html, i) => html.replace(/^<div\b/, `<div data-i="${i}"`)).join('');
+  box.scrollTop = box.scrollHeight; updateMem();
+}
+// HTML de una respuesta de la IA: origen, acciones, razonamiento plegable y texto
+function answer(m, open) {
+  if (m.compare) return compareHtml(m);
+  const t = m.think && m.think.trim()
+    ? `<details${open ? ' open' : ''}><summary>${m.content ? 'Razonamiento' : 'Pensando…'}</summary><div class="think">${esc(m.think.trim())}</div></details>` : '';
+  const via = (m.via ? `<div class="via">${esc(m.via)}</div>` : '') + (m.acts || []).map(a => `<div class="act">${a}</div>`).join('');
+  if (m.busy && !m.content.trim()) return via + t + `<span class="act">${m.busy}</span>`;
+  if (!m.content.trim() && !t) return via + '<span class="act">⏳ Trabajando…</span>';
+  return via + t + md(m.content.trimStart());
+}
+// Actividad de la IA en el proyecto: lecturas en una línea; escrituras como tarjeta con los cambios
+function toolHtml(m) {
+  if (!m.approval) return `<div class="act">${m.view || ''}</div>`;
+  const a = m.approval, d = diff(a.old ?? '', a.new);
+  const verb = a.old == null ? 'crear' : 'modificar';
+  const head = `✏️ Quiere <b>${verb}</b> <code>${esc(a.path)}</code> <span style="color:var(--mute)">(+${d.add} −${d.del} líneas)</span>`;
+  const foot = a.state === 'pending'
+    ? `<div class="row"><button class="primary" data-approve="${m.tool_call_id}" data-v="1">Aceptar</button><button data-approve="${m.tool_call_id}" data-v="0">Rechazar</button></div>`
+    : `<div class="row">${a.state === 'ok' ? '✅ Guardado' + (a.old == null ? '' : ' (la versión anterior está copiada en el pendrive)') : '❌ Rechazado'}</div>`;
+  return `<div class="card ${a.state === 'pending' ? '' : a.state}">${head}<details${a.state === 'pending' ? ' open' : ''}><summary>Ver cambios</summary><div class="diff">${d.html}</div></details>${foot}</div>`;
+}
+// Diferencias línea a línea. ponytail: LCS O(n·m); con archivos enormes muestra el contenido nuevo entero
+function diff(a, b) {
+  const A = a ? a.replace(/\r/g, '').split('\n') : [], B = b.replace(/\r/g, '').split('\n'), n = A.length, m = B.length;
+  const line = (c, s) => `<span class="${c}">${c === 'a' ? '+ ' : c === 'd' ? '- ' : '  '}${esc(s)}</span>`;
+  if (n * m > 400000) return { add: m, del: n, html: B.map(s => line('a', s)).join('') };
+  const L = new Uint32Array((n + 1) * (m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i * (m + 1) + j] = A[i] === B[j] ? L[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(L[(i + 1) * (m + 1) + j], L[i * (m + 1) + j + 1]);
+  const ops = []; let i = 0, j = 0, add = 0, del = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { ops.push(['s', A[i]]); i++; j++; }
+    else if (j < m && (i >= n || L[i * (m + 1) + j + 1] > L[(i + 1) * (m + 1) + j])) { ops.push(['a', B[j++]]); add++; }
+    else { ops.push(['d', A[i++]]); del++; }
+  }
+  // solo 2 líneas de contexto alrededor de cada cambio
+  const keep = ops.map((o, k) => o[0] !== 's' || ops.slice(Math.max(0, k - 2), k + 3).some(x => x[0] !== 's'));
+  let html = '', skipped = 0;
+  ops.forEach((o, k) => { if (keep[k]) { if (skipped) html += `<span class="s">  ⋯ ${skipped} líneas sin cambios</span>`; skipped = 0; html += line(o[0], o[1]); } else skipped++; });
+  if (skipped) html += `<span class="s">  ⋯ ${skipped} líneas sin cambios</span>`;
+  return { add, del, html };
+}
+// Redibuja solo el último mensaje mientras llega la respuesta (más rápido que render)
+function updateLast() {
+  const box = $('#msgs'), el = box.lastElementChild, m = cur.messages.at(-1);
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const open = el.querySelector('details')?.open ?? !m.content;   // respeta si el usuario lo plegó
+  el.innerHTML = answer(m, open && !m.content);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+// Carga el historial de chats en la barra lateral
+async function loadList(force) {
+  if (!force && $('#hsearch').value.trim().length >= 2) return runSearch();   // con búsqueda activa, se refrescan los resultados
+  const chats = await api('/api/chats');
+  $('#list').innerHTML = '';
+  for (const c of chats) {
+    const d = document.createElement('div');
+    d.className = 'item' + (cur && cur.id === c.id ? ' on' : '');
+    d.innerHTML = `<button class="t"></button><button class="e" aria-label="Exportar chat" title="Exportar">📤</button><button class="x" aria-label="Borrar chat">✕</button>`;
+    d.querySelector('.e').onclick = () => openExport(c.id, c.title);
+    d.querySelector('.t').textContent = c.title || 'Sin título';
+    d.querySelector('.t').onclick = async () => { if (ctrl) return; cur = await api('/api/chats/' + c.id); $('#prof').value = cur.profile || ''; $('#proj').value = cur.project || ''; render(); loadList(); };
+    d.querySelector('.x').onclick = async () => {
+      if (!await ask('¿Borrar "' + c.title + '"?')) return;
+      await api('/api/chats/' + c.id, { method: 'DELETE' });
+      if (cur && cur.id === c.id) { cur = null; render(); }
+      loadList();
+    };
+    $('#list').append(d);
+  }
+}
+
+// Texto y color del indicador de estado del motor
+const LABEL = { off: 'Sin modelo cargado', loading: 'Cargando modelo…', ready: 'Listo', error: 'Error al cargar (¿descarga incompleta o falta memoria?)' };
+const COLOR = { off: 'var(--mute)', loading: 'var(--warn)', ready: 'var(--ok)', error: 'var(--bad)' };
+// Cada 2 s: estado del servidor, lista de modelos, indicador y qué controles se pueden usar
+async function poll() {
+  try {
+    const s = await api('/api/status');
+    state = s.state; loaded = s.loaded; vision = !!s.vision; transcribeOk = !!s.transcribe; ctxMax = s.ctx || ctxMax; online = s.online || null; cliActive = !!s.cli; localLoadedId = s.online ? (s.localState === 'ready' ? s.localLoaded : null) : s.loaded;
+    models = s.models;
+    const sel = $('#model'), keep = sel.value, sig = models.map(m => m.id).join('|');
+    if (sel.dataset.sig !== sig) {   // solo se redibuja si la lista ha cambiado
+      sel.dataset.sig = sig;
+      const opt = m => `<option value="${esc(m.id)}" title="${esc(m.dir)}">${esc(m.name.replace(/\.gguf$/i, ''))} · ${m.gb} GB</option>`;
+      const usb = models.filter(m => m.source === 'usb'), pc = models.filter(m => m.source === 'pc');
+      const clouds = [...new Set(models.filter(m => m.source === 'online').map(m => m.dir))];
+      const optOn = m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`;
+      const clis = [...new Set(models.filter(m => m.source === 'cli').map(m => m.dir))];
+      sel.innerHTML = !models.length ? '<option value="">(no hay modelos: añade una carpeta con 📂)</option>'
+        : (usb.length ? `<optgroup label="💾 En el pendrive">${usb.map(opt).join('')}</optgroup>` : '')
+        + (pc.length ? `<optgroup label="🖥️ En este PC">${pc.map(opt).join('')}</optgroup>` : '')
+        + clis.map(c => `<optgroup label="🧩 ${esc(c)} (tu suscripción)">${models.filter(m => m.source === 'cli' && m.dir === c).map(optOn).join('')}</optgroup>`).join('')
+        + clouds.map(c => `<optgroup label="☁️ ${esc(c)}">${models.filter(m => m.source === 'online' && m.dir === c).map(optOn).join('')}</optgroup>`).join('');
+      sel.value = [loaded, keep, settings.rememberModel && settings.lastModel].find(v => v && models.some(m => m.id === v)) || models[0]?.id || '';
+    }
+    const lm = models.find(m => m.id === loaded);
+    const lname = lm ? lm.name.replace(/\.gguf$/i, '') : (loaded || '').split(/[\\/]/).pop().replace(/\.gguf$/i, '');
+    if (online) { $('#st').textContent = `${cliActive ? '🧩' : '☁️'} Listo · ${online} · ${lm ? lm.name : ''}`; } else
+    $('#st').textContent = (state === 'loading' && s.pct != null ? `Cargando modelo… ${s.pct}%` + (lm?.source === 'pc' ? '' : ' (la primera vez tarda 2-3 min)') : LABEL[state]) + (loaded && state !== 'off' ? ' · ' + lname : '');
+    $('#dot').style.background = COLOR[state];
+    $('#unload').disabled = state === 'off';
+    if (!autoLoaded && settings.autoLoad && settings.rememberModel && settings.lastModel && state === 'off' && models.some(m => m.id === settings.lastModel)) {
+      autoLoaded = true; $('#model').value = settings.lastModel; $('#load').click();
+      toast(`Levantando ${nameOf(settings.lastModel)} (lo tienes activado en ⚙ Ajustes).`, 'info');
+    }
+    autoLoaded = true;
+    if (!rec) micLabel();
+    refreshCompare();
+    const canThink = !online && THINKERS.test(loaded || '');
+    $('#cliCtl').style.display = cliActive ? 'contents' : 'none';
+    $('#think').closest('label').style.display = cliActive ? 'none' : '';
+    const pj = projects.find(p => p.id === $('#proj').value);
+    $('#mode').disabled = !pj || !pj.write;
+    $('#mode').title = !pj ? 'El modo solo cuenta en un proyecto' : !pj.write ? 'Este proyecto es de solo lectura (cámbialo en ⚙ del proyecto)' : 'Solo lectura: Claude propone y no toca nada. Editar archivos: Claude cambia los archivos directamente, SIN preguntarte cada cambio';
+    $('#think').disabled = !canThink;
+    $('#think').closest('label').title = canThink ? 'El modelo piensa antes de responder: mejor en código, cálculo y lógica, pero más lento' : (online ? 'En los modelos online el razonamiento lo decide cada modelo' : 'Este modelo no tiene modo de razonamiento (solo Nemotron)');
+    $('#think').closest('label').style.opacity = canThink ? '' : '.4';
+    // Sin modelo listo no se puede escribir (mientras responde, el botón es 'Parar' y sigue activo)
+    const off = state !== 'ready' && !ctrl;
+    $('#input').disabled = $('#clip').disabled = $('#go').disabled = off;
+    $('#input').placeholder = off ? (state === 'loading' ? 'Cargando el modelo…' : 'Levanta un modelo (arriba) para empezar a escribir') : 'Escribe un mensaje (Enter envía, Mayús+Enter salto de línea)';
+  } catch { $('#st').textContent = 'USBrain se ha detenido: cierra esta ventana y vuelve a abrir USBrain.exe'; $('#dot').style.background = 'var(--bad)'; }
+}
+
+// Envía el mensaje: lo añade al chat y repite respuesta + herramientas hasta que la IA termina; luego guarda el chat
+async function send() {
+  let text = $('#input').value.trim();
+  if ((!text && !pending.length) || ctrl) return;
+  if (state !== 'ready') { toast('Primero elige un modelo y pulsa "Levantar" (espera al punto verde).', 'info'); return; }
+  if (pendingTokens() > MAX_ATT) { toast('Los archivos adjuntos son demasiado largos para la memoria del chat. Quita alguno o adjunta solo la parte que necesitas.'); return; }
+  if (online && !cur?.cloudOk && ($('#proj').value || pending.length)) {   // una vez por chat
+    const what = $('#proj').value ? 'archivos de tu proyecto' : 'los archivos adjuntos';
+    if (!await ask(`Estás usando un modelo online (${online}). Se enviarán ${what} a internet. ¿Seguir?`, 'Enviar')) return;
+    if (cur) cur.cloudOk = true; else pendingCloudOk = true;
+  }
+  if (!text) text = pending.length > 1 ? 'Revisa los archivos adjuntos.' : 'Revisa el archivo adjunto.';
+  if (cur && !cliActive && memUsed() + tok(text) + pendingTokens() > ctxMax * 0.85 && activeMsgs(cur.messages).length >= 3
+      && await ask('La memoria del chat está casi llena. ¿La compacto antes de enviar? La IA se quedará con un resumen de lo hablado hasta ahora.', 'Compactar')) {
+    if (!await compactChat()) return;
+  }
+  if (!cur) cur = { id: Date.now().toString(36), title: (text.startsWith('Revisa') && pending[0] ? pending[0].name : text).slice(0, 50), messages: [] };
+  if (pendingCloudOk) { cur.cloudOk = true; pendingCloudOk = false; }
+  cur.profile = $('#prof').value;
+  cur.project = $('#proj').value;
+  cur.messages.push({ role: 'user', content: text, ...(pending.length ? { files: pending } : {}) });
+  pending = []; showPending();
+  $('#input').value = ''; grow(); render();
+  ctrl = new AbortController(); $('#go').textContent = 'Parar'; poll();
+  let msg = null;
+  try {
+    const proj = projects.find(p => p.id === cur.project);
+    if ($('#cmp').value) { msg = await compareReply($('#cmp').value); throw { name: 'CompareDone' }; }   // comparar: otro camino, sin herramientas
+    const ctx = proj && !cliActive ? await projectContext(proj) : null;
+    // Bucle de agente: responde; si pide herramientas, se ejecutan y vuelve a responder con el resultado
+    for (let round = 0; round < 15; round++) {
+      msg = { role: 'assistant', content: '' };
+      cur.messages.push(msg); render();
+      const calls = await streamReply(msg, ctx);
+      if (!calls.length) break;
+      msg.tool_calls = calls;
+      for (const c of calls) {
+        const t = { role: 'tool', tool_call_id: c.id, name: c.function.name, content: '' };
+        cur.messages.push(t);
+        await runTool(proj, c, t);
+        render();
+      }
+      if (round === 14) toast('La IA ha encadenado demasiados pasos seguidos y la he parado. Pídele que continúe si hace falta.');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError' && e.name !== 'CompareDone') {
+      if (!msg) { msg = { role: 'assistant', content: '' }; cur.messages.push(msg); render(); }
+      const lost = /Failed to fetch|NetworkError/i.test(e.message);
+      msg.content += '\n\n' + (lost ? '⛔ El modelo se ha detenido a mitad de la respuesta. Pulsa "Levantar" para cargarlo de nuevo.' : '⛔ ' + e.message);
+      render(); if (lost) toast('El modelo se ha detenido. Pulsa "Levantar" para cargarlo de nuevo.', 'error');
+    }
+  }
+  ctrl = null; $('#go').textContent = 'Enviar'; poll();
+  cur.model = loaded; cur.updated = Date.now();
+  await api('/api/chats/' + cur.id, { method: 'PUT', body: JSON.stringify(cur) });
+  loadList();
+}
+
+// --- Asistentes de terminal (Claude Code...): usan la suscripción del usuario; ellos mismos manejan sus herramientas ---
+const ACT = { read: '📖 Leído', write: '✏️ Escribe', edit: '✏️ Edita', find: '📂 Busca archivos', grep: '🔎 Busca', cmd: '🖥️ Comando', web: '🌐 Consulta web', other: '🔧' };
+// Texto de una acción de Claude Code (leer, editar, buscar...)
+function actText(a) {
+  if (a.kind === 'denied') return `⛔ ${esc(a.target)} no permitido en este modo` + (a.why ? `: <span style="opacity:.7">${esc(String(a.why).slice(0, 100))}</span>` : '');
+  if (a.kind === 'write' && /[\\/]\.claude[\\/]plans[\\/]/.test(a.target)) return '📝 Plan preparado (sin tocar tus archivos)';
+  return `${ACT[a.kind] || '🔧'} <code>${esc(String(a.target).slice(0, 90))}</code>`;
+}
+function cliPromptOf(m) {   // texto del usuario + adjuntos de texto (las imágenes aún no llegan al CLI)
+  let t = m.content;
+  for (const f of m.files || []) t += f.kind === 'text' ? `\n\n--- Archivo adjunto: ${f.name} ---\n${f.text}\n--- Fin de ${f.name} ---` : `\n\n[Imagen adjunta "${f.name}": no disponible para este asistente]`;
+  return t;
+}
+// Respuesta de Claude Code a través del servidor (mantiene la misma sesión mientras no cambie el proyecto)
+async function streamCli(msg) {
+  const proj = projects.find(p => p.id === cur.project);
+  // Claude guarda cada conversación ligada a su carpeta: si cambia el proyecto, empieza una sesión nueva
+  if (cur.cliSession && cur.cliPlace !== (cur.project || '')) { cur.cliSession = null; cur.cliStarted = false; }
+  if (!cur.cliSession) { cur.cliSession = crypto.randomUUID(); cur.cliStarted = false; cur.cliPlace = cur.project || ''; }
+  const user = cur.messages[cur.messages.length - 2];
+  let prompt = cliPromptOf(user);
+  if (!cur.cliStarted) {   // primera vez con este asistente en el chat: se le pasa lo hablado antes con otros modelos
+    const prev = cur.messages.slice(0, -2).filter(m => (m.role === 'user' || m.role === 'assistant') && m.content && m.content.trim());
+    if (prev.length) prompt = 'Conversación previa (para que tengas contexto):\n\n' + prev.map(m => (m.role === 'user' ? 'Usuario: ' : 'Asistente: ') + m.content).join('\n\n').slice(-12000) + '\n\n---\nMensaje actual del usuario:\n' + prompt;
+  }
+  const editing = $('#mode').value === 'edit' && proj?.write;
+  const sys = [systemMsg(cur.profile)[0]?.content,
+    proj ? `Estás trabajando en el proyecto "${proj.name}". Archivos de contexto importantes: ${(proj.context || []).join(', ') || '(ninguno)'}; léelos cuando los necesites.` : '',
+    'Responde siempre en castellano.'].filter(Boolean).join('\n\n');
+  const lm = models.find(m => m.id === loaded);
+  msg.via = `🧩 ${online} · ${lm ? lm.name : ''} · esfuerzo ${$('#effort').selectedOptions[0].text.toLowerCase()}` + (proj ? ` · ${editing ? 'editar archivos' : 'solo lectura'}` : '');
+  const r = await fetch('/api/cli/chat', {
+    method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt, session: cur.cliSession, resume: !!cur.cliStarted, system: sys, effort: $('#effort').value, project: cur.project || '', mode: editing ? 'edit' : 'plan' })
+  });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `Error ${r.status}`); }
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n'); buf = lines.pop();
+    for (const l of lines) {
+      if (!l.startsWith('data:')) continue;
+      const d = l.slice(5).trim();
+      if (d === '[DONE]') continue;
+      let j; try { j = JSON.parse(d); } catch { continue; }
+      if (j.usbrain_error) throw new Error('Claude Code no ha podido responder: ' + j.usbrain_error);
+      if (j.usbrain_result) { if (j.usbrain_result.ok) cur.cliStarted = true; else throw new Error('Claude Code: ' + (j.usbrain_result.text || j.usbrain_result.subtype)); continue; }
+      if (j.usbrain_act) { (msg.acts ||= []).push(actText(j.usbrain_act)); updateLast(); continue; }
+      const dl = j.choices?.[0]?.delta || {};
+      if (dl.reasoning_content) msg.think = (msg.think || '') + dl.reasoning_content;
+      if (dl.content) msg.content += dl.content;
+      if (dl.reasoning_content || dl.content) updateLast();
+    }
+  }
+  return [];   // las herramientas ya las ha usado Claude por su cuenta
+}
+// Esfuerzo y modo: se recuerdan en este PC (comodidad; si el navegador no deja guardar, no pasa nada)
+for (const id of ['effort', 'mode']) {
+  try { const v = localStorage.getItem('usbrain-' + id); if (v) $('#' + id).value = v; } catch {}
+  $('#' + id).onchange = () => { try { localStorage.setItem('usbrain-' + id, $('#' + id).value); } catch {} };
+}
+
+// Una respuesta del modelo (local u online), palabra a palabra. Devuelve las herramientas que haya pedido (o [])
+async function streamReply(msg, ctx) {
+  if (cliActive) return streamCli(msg);
+  const base = [systemMsg(cur.profile)[0]?.content, ctx?.system].filter(Boolean).join('\n\n');
+  cur.sysTok = tok(base) + (ctx ? tok(JSON.stringify(ctx.tools)) : 0);
+  const sum = summaryText();   // chat compactado: lo anterior llega como resumen
+  const sys = [base, sum ? 'Resumen de la conversación anterior (se compactó para ahorrar memoria; tenlo en cuenta como si lo recordaras):\n' + sum : ''].filter(Boolean).join('\n\n');
+  if (online) msg.via = `☁️ ${online} · ${(models.find(m => m.id === loaded) || {}).name || ''}`;
+  // KoboldCpp pierde las imágenes si en la misma petición van las herramientas: en un mensaje con imagen,
+  // el modelo local responde sobre la imagen sin herramientas de archivos (en el siguiente mensaje vuelven)
+  const lastUser = [...cur.messages].reverse().find(m => m.role === 'user');
+  const imgTurn = !online && ctx && lastUser?.files?.some(f => f.kind === 'image');
+  if (imgTurn && !msg.acts) msg.acts = ['🖼️ Mensaje con imagen: en este turno la IA mira la imagen sin usar los archivos del proyecto'];
+  const r = await fetch(online ? '/api/online/chat' : K + '/v1/chat/completions', {
+    method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messages: [
+        ...(sys ? [{ role: 'system', content: sys }] : []),
+        ...activeMsgs(cur.messages.slice(0, -1)).map(toApi),
+        // Sin "Razonar": la respuesta empieza con el bloque de pensamiento ya cerrado y vacío, así Nemotron
+        // no razona nunca (el texto "/no_think" lo ignoraba a veces). Gemma no razona: no lo necesita.
+        ...(!online && !$('#think').checked && THINKERS.test(loaded || '') ? [{ role: 'assistant', content: '<think>\n\n</think>\n\n' }] : [])
+      ],
+      ...(ctx && !imgTurn ? { tools: ctx.tools, tool_choice: 'auto' } : {}),
+      stream: true, max_tokens: 4096
+    })
+  });
+  if (!r.ok) {   // los servicios online explican el error en el cuerpo: se traduce a algo legible
+    const j = await r.json().catch(() => ({}));
+    const why = j.error?.message || j.error || j[0]?.error?.message || '';
+    throw new Error(r.status === 429 ? 'Has llegado al límite gratuito del servicio (429). Espera un rato o elige otro modelo.'
+      : r.status === 401 ? 'La clave del servicio no es válida (401). Revísala en ☁️.'
+      : `El modelo ha respondido con un error (${r.status})` + (why ? `: ${typeof why === 'string' ? why : JSON.stringify(why)}` : '.'));
+  }
+  const rd = r.body.getReader(), dec = new TextDecoder(), calls = [];
+  let buf = '';
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n'); buf = lines.pop();
+    for (const l of lines) {
+      if (!l.startsWith('data:')) continue;
+      const d = l.slice(5).trim();
+      if (d === '[DONE]') continue;
+      try {
+        const dl = JSON.parse(d).choices[0].delta;
+        if (dl.reasoning_content) msg.think = (msg.think || '') + dl.reasoning_content;
+        if (dl.content) {
+          msg.content += dl.content;
+          const k = msg.content.indexOf('</think>');   // a veces el modelo razona igualmente: se separa
+          if (k >= 0) { msg.think = (msg.think || '') + msg.content.slice(0, k).replace('<think>', ''); msg.content = msg.content.slice(k + 8); }
+        }
+        for (const tc of dl.tool_calls || []) {   // llegan a trozos: se van juntando por índice
+          const c = calls[tc.index ?? calls.length] ??= { id: '', type: 'function', function: { name: '', arguments: '' } };
+          if (tc.id) c.id = tc.id;
+          if (tc.function?.name) c.function.name += tc.function.name;
+          if (tc.function?.arguments) c.function.arguments += tc.function.arguments;
+          const ruta = (c.function.arguments.match(/"ruta"\s*:\s*"([^"]+)/) || [])[1];
+          msg.busy = c.function.name === 'escribir_archivo' ? `✏️ Preparando cambios${ruta ? ' en <code>' + esc(ruta) + '</code>' : ''}… (${c.function.arguments.length} caracteres)` : '🔧 Preparando acción…';
+          updateLast();
+        }
+        if (dl.reasoning_content || dl.content) updateLast();
+      } catch {}
+    }
+  }
+  delete msg.busy;
+  if (!online) try {   // recuento real de tokens del motor -> calibra el medidor de memoria de este chat
+    const p = await (await fetch(K + '/api/extra/perf')).json();
+    const real = p.last_input_count + p.last_token_count, est = memRaw();
+    if (real > 0 && est > 0) cur.memFactor = Math.min(3, Math.max(0.5, real / est));
+  } catch {}
+  calls.forEach((c, i) => { if (!c.id) c.id = 'call' + Date.now().toString(36) + i; });
+  return calls.filter(c => c && c.function.name);
+}
+
+// --- Proyectos: una carpeta del PC a la que la IA puede acceder con herramientas ---
+let projects = [];
+// Operación de archivos en un proyecto (ver Invoke-Fs en server.ps1)
+async function fsOp(p, o) { return api('/api/fs', { method: 'POST', body: JSON.stringify({ project: p.id, ...o }) }); }
+
+// Prepara el contexto de un proyecto: instrucciones, lista de archivos, archivos de contexto y herramientas
+async function projectContext(p) {
+  if (!p.exists) throw new Error(`La carpeta del proyecto "${p.name}" no existe en este PC (${p.path}). Pulsa ⚙ junto a Proyecto y elige su carpeta.`);
+  const tree = await fsOp(p, { op: 'tree' });
+  const files = tree.files || [];
+  // Archivos de contexto elegidos en el proyecto; si no hay, USBRAIN.md o README.md si existen
+  const names = files.map(f => f.replace(/ \([^)]*\)$/, ''));
+  const ctxFiles = p.context && p.context.length ? p.context : [names.find(f => /^usbrain\.md$/i.test(f)) || names.find(f => /^readme\.md$/i.test(f))].filter(Boolean);
+  let notes = '', budget = 14000;   // ~4.000 tokens como mucho entre todos
+  for (const r of ctxFiles) {
+    try {
+      const raw = (await fsOp(p, { op: 'read', path: r, raw: true })).raw;
+      const part = raw.slice(0, Math.max(0, budget));
+      budget -= part.length;
+      notes += `\n\n--- ${r} ---\n${part}` + (part.length < raw.length ? '\n[... recortado: pide leer_archivo para ver el resto]' : '');
+    } catch { notes += `\n\n--- ${r} ---\n(no se ha podido leer: quizá ya no existe)`; }
+  }
+  const shown = files.slice(0, 200);
+  const system = [
+    `Estás trabajando en el proyecto "${p.name}", una carpeta del ordenador del usuario. ${p.write ? 'Puedes leer y modificar sus archivos' : 'Puedes leer sus archivos (solo lectura)'} con las herramientas.`,
+    'Reglas:',
+    '- Antes de hablar de un archivo, léelo con leer_archivo. No inventes el contenido de archivos que no has leído.',
+    '- Usa las rutas exactamente como aparecen en la lista de archivos.',
+    !p.write && cur.genNotes ? '- Solo puedes escribir el archivo USBRAIN.md, con escribir_archivo. El usuario lo revisará y decidirá si lo acepta.'
+    : p.write ? '- Para crear o cambiar un archivo usa escribir_archivo con el contenido COMPLETO del archivo. El usuario verá los cambios y decidirá si los acepta.'
+            : '- No puedes modificar archivos: si hace falta un cambio, muéstralo en tu respuesta para que el usuario lo copie.',
+    '- Si una herramienta devuelve un error, explícaselo al usuario con claridad.',
+    `\nArchivos del proyecto (${files.length}${tree.truncated ? '+' : ''}):`,
+    shown.join('\n') + (files.length > shown.length ? `\n(... y ${files.length - shown.length} más: usa listar_archivos)` : '') + (tree.omitted?.length ? '\n' + tree.omitted.join('\n') : ''),
+    notes ? `\nArchivos de contexto del proyecto (léelos con atención):${notes}` : ''
+  ].join('\n');
+  const fn = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
+  const tools = [
+    fn('leer_archivo', 'Lee un archivo de texto del proyecto. Devuelve las líneas numeradas. Para archivos largos usa desde/hasta.',
+      { ruta: { type: 'string', description: 'Ruta relativa, p. ej. src/main.gd' }, desde: { type: 'integer', description: 'Primera línea (opcional)' }, hasta: { type: 'integer', description: 'Última línea (opcional)' } }, ['ruta']),
+    fn('buscar_texto', 'Busca un texto en todos los archivos del proyecto. Devuelve archivo:línea: contenido.', { texto: { type: 'string' } }, ['texto']),
+    fn('listar_archivos', 'Lista los archivos de una carpeta del proyecto.', { carpeta: { type: 'string', description: 'Carpeta relativa; vacío = todo el proyecto' } })
+  ];
+  if (p.write || cur.genNotes) tools.push(fn('escribir_archivo', 'Crea o reemplaza un archivo del proyecto con el contenido COMPLETO indicado. El usuario lo aprueba antes de guardarlo.',
+    { ruta: { type: 'string', description: 'Ruta relativa, p. ej. src/cuervo.gd' }, contenido: { type: 'string', description: 'Contenido completo del archivo' } }, ['ruta', 'contenido']));
+  return { system, tools };
+}
+
+// --- Compactar: el modelo resume lo hablado; desde ahí solo recibe el resumen + lo posterior ---
+// Posición del último resumen terminado (-1 si el chat no se ha compactado)
+const lastSummaryIdx = list => { for (let i = list.length - 1; i >= 0; i--) if (list[i].role === 'summary' && !list[i].busy) return i; return -1; };
+// Mensajes posteriores al último resumen: son los que recibe el modelo
+function activeMsgs(list) { return list.slice(lastSummaryIdx(list) + 1).filter(m => m.role !== 'image' && m.role !== 'summary'); }
+// Texto del último resumen del chat abierto
+function summaryText() { const i = lastSummaryIdx(cur?.messages || []); return i >= 0 ? cur.messages[i].content : ''; }
+const SUMMARY_SYS = 'Resumes conversaciones para ahorrar memoria. Escribe en castellano un resumen compacto pero completo (máximo unas 400 palabras) con estas secciones: "Objetivo", "Decisiones y conclusiones", "Hecho hasta ahora" (incluye los archivos leídos o cambiados y lo importante que se encontró en ellos), "Datos clave" (nombres, rutas, valores y fragmentos de código imprescindibles) y "Pendiente". Conserva TODOS los datos concretos que aparezcan (nombres, cifras, decisiones, rutas, colores...), también los del principio de la conversación aunque luego se hable de otras cosas. Lo que solo sea texto de relleno o repetitivo, resúmelo en una línea. No inventes nada.';
+// Compacta el chat: la IA resume lo hablado y desde ahí solo recibe el resumen
+async function compactChat() {
+  if (!cur || ctrl) return false;
+  if (cliActive) { toast('Claude Code compacta su memoria él solo: no hace falta.', 'info'); return false; }
+  if (state !== 'ready') { toast('Levanta un modelo para poder compactar el chat.', 'info'); return false; }
+  const items = activeMsgs(cur.messages);
+  if (items.length < 3) { toast('El chat todavía es corto: no hace falta compactarlo.', 'info'); return false; }
+  // Transcripción legible. Cada mensaje largo se recorta por su cuenta (principio + final) y nunca se corta el principio
+  // del chat, que es donde suelen estar las decisiones. Los resultados de herramientas (archivos leídos) se recortan más.
+  const budget = Math.floor(ctxMax * 0.55) * 3;   // caracteres que caben de sobra para que el modelo pueda leerlo todo
+  const clip = (t, n) => { t = String(t || ''); return t.length <= n ? t : t.slice(0, Math.round(n * 0.7)) + ' […] ' + t.slice(-Math.round(n * 0.3)); };
+  const build = n => items.map(m => m.role === 'user' ? 'USUARIO: ' + clip(m.content, n) + (m.files?.length ? ` [adjuntos: ${m.files.map(f => f.name).join(', ')}]` : '')
+    : m.role === 'tool' ? `RESULTADO (${m.name || 'herramienta'}${m.approval ? ', ' + m.approval.path + ': ' + ({ ok: 'cambio aceptado', no: 'cambio rechazado' }[m.approval.state] || 'pendiente') : ''}): ` + clip(m.content, Math.round(n * 0.66))
+    : 'ASISTENTE: ' + clip(m.content, n) + (m.tool_calls ? ` [usa: ${m.tool_calls.map(c => c.function.name + ' ' + c.function.arguments.slice(0, 120)).join('; ')}]` : '')).join('\n\n');
+  // Si no cabe: primero se acorta cada mensaje (conservando su principio, donde suelen estar los datos); el corte
+  // del centro de la conversación queda como último recurso
+  let n = 1800, tr = build(n);
+  while (tr.length > budget && n > 300) { n = Math.floor(n * 0.75); tr = build(n); }
+  if (tr.length > budget) tr = tr.slice(0, Math.round(budget * 0.35)) + '\n\n[… parte central recortada …]\n\n' + tr.slice(-Math.round(budget * 0.65));
+  const prev = summaryText();
+  const content = (prev ? 'RESUMEN ANTERIOR:\n' + prev + '\n\nCONVERSACIÓN POSTERIOR:\n' : 'CONVERSACIÓN:\n') + tr;
+  const before = memUsed();
+  const s = { role: 'summary', content: '', busy: true };
+  cur.messages.push(s);
+  ctrl = new AbortController(); $('#go').textContent = 'Parar'; poll(); render();
+  try {
+    const r = await fetch(online ? '/api/online/chat' : K + '/v1/chat/completions', {
+      method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'system', content: SUMMARY_SYS }, { role: 'user', content },
+        ...(!online && THINKERS.test(loaded || '') ? [{ role: 'assistant', content: '<think>\n\n</think>\n\n' }] : [])], stream: true, max_tokens: 1200 })
+    });
+    s.content = await collectText(r); delete s.busy;
+    s.before = before; cur.memFactor = 1;   // el motor empieza de cero: se recalibra en la siguiente respuesta
+    toast(`Chat compactado: la memoria pasa de ≈${before.toLocaleString('es')} a ≈${memUsed().toLocaleString('es')} tokens.`, 'info');
+    return true;
+  } catch (e) {
+    cur.messages.splice(cur.messages.indexOf(s), 1);
+    if (e.name !== 'AbortError') toast('No se ha podido compactar: ' + e.message, 'error');
+    return false;
+  } finally { ctrl = null; $('#go').textContent = 'Enviar'; poll(); render(); await saveChat(); }
+}
+// Tarjeta del resumen en el chat
+function summaryHtml(m) {
+  if (m.busy) return '<div class="card sumcard"><span class="act">🗜️ Compactando el chat: la IA está resumiendo lo hablado…</span></div>';
+  return `<div class="card sumcard"><details><summary>🗜️ Chat compactado aquí: desde este punto la IA solo recuerda este resumen y lo que viene después</summary><div class="sumtext">${md(m.content)}</div></details></div>`;
+}
+
+// --- Memoria del chat: estimación (~3 caracteres por token) de todo lo que el modelo tiene que leer ---
+// Memoria usada estimada, corregida con el recuento real del motor
+function memUsed() { return Math.round(memRaw() * (cur?.memFactor || 1)); }   // calibrado con el recuento real del motor
+// Memoria usada estimada sin corregir: instrucciones, resumen y mensajes activos
+function memRaw() {
+  if (!cur) return 0;
+  return (cur.sysTok || 0) + tok(summaryText()) + activeMsgs(cur.messages).reduce((n, m) => {
+    const c = toApi(m).content;
+    const txt = typeof c === 'string' ? c : c.map(x => x.text || '').join('');
+    const imgs = typeof c === 'string' ? 0 : c.filter(x => x.type === 'image_url').length;
+    return n + tok(txt) + imgs * 300 + (m.tool_calls ? tok(JSON.stringify(m.tool_calls)) : 0) + 8;
+  }, 0);
+}
+// Medidor de memoria bajo la caja de escribir, con el botón Compactar
+function updateMem() {
+  if (cliActive) { $('#mem').textContent = ''; return; }   // Claude gestiona su propia memoria
+  const n = memUsed();
+  if (!cur || !n) { $('#mem').textContent = ''; return; }
+  const pct = n / ctxMax, canCompact = activeMsgs(cur.messages).length >= 3;
+  $('#mem').innerHTML = `<span>🧠 Memoria del chat: ≈${n.toLocaleString('es')} / ${ctxMax.toLocaleString('es')}`
+    + (pct > 0.75 ? (canCompact ? ' · conviene compactar' : ' · casi llena') : '') + '</span>'
+    + (canCompact ? `<button id="compactBtn" class="${pct > 0.75 ? 'primary' : ''}" title="La IA resume lo hablado y desde ahí solo recuerda el resumen: libera memoria sin perder el hilo">🗜️ Compactar</button>` : '');
+  $('#mem').querySelector('span').style.color = pct > 0.85 ? 'var(--bad)' : pct > 0.6 ? 'var(--warn)' : '';
+}
+$('#mem').addEventListener('click', e => { if (e.target.closest('#compactBtn')) compactChat(); });
+// Las lecturas no pueden llenar la memoria: se recortan o se niegan dejando sitio para la respuesta
+function fitToMemory(text, what) {
+  const room = Math.floor(ctxMax * 0.8) - memUsed() - 1500;
+  if (room < 300) return { text: `Error: la memoria del chat está casi llena (≈${memUsed()} de ${ctxMax} tokens). No leas nada más: completa la tarea con la información que ya tienes.`, full: true };
+  if (tok(text) <= room) return { text };
+  return { text: text.slice(0, room * 3) + `\n[... ${what} recortado porque la memoria del chat se está llenando. No pidas más lecturas largas.]`, cut: true };
+}
+
+const approvals = {};   // tool_call_id -> función que resuelve la decisión del usuario
+// Ejecuta una herramienta pedida por el modelo local; escribir un archivo espera a que el usuario acepte
+async function runTool(p, c, t) {
+  let a = {};
+  try { a = JSON.parse(c.function.arguments || '{}'); } catch { t.content = 'Error: los argumentos no son JSON válido.'; t.view = '⚠️ La IA ha pedido una acción mal formada'; return; }
+  const name = c.function.name;
+  try {
+    if (/^(leer_archivo|buscar_texto|listar_archivos)$/.test(name) && fitToMemory('', '').full) {
+      t.content = fitToMemory('', '').text; t.view = '⚠️ Memoria del chat casi llena: no he dejado leer más';
+    } else if (name === 'leer_archivo') {
+      const r = await fsOp(p, { op: 'read', path: a.ruta, desde: a.desde, hasta: a.hasta });
+      const f = fitToMemory(r.text, 'archivo');
+      t.content = f.text; t.view = `📖 Leído <code>${esc(r.path)}</code> (${r.lines} líneas)` + (f.cut ? ' · recortado por memoria' : '');
+    } else if (name === 'buscar_texto') {
+      const r = await fsOp(p, { op: 'search', text: a.texto });
+      t.content = r.hits.length ? fitToMemory(r.hits.join('\n'), 'resultado').text : 'Sin resultados.';
+      t.view = `🔎 Buscado <code>${esc(a.texto || '')}</code>: ${r.hits.length} resultado${r.hits.length === 1 ? '' : 's'}`;
+    } else if (name === 'listar_archivos') {
+      const r = await fsOp(p, { op: 'tree', path: a.carpeta || '' });
+      t.content = fitToMemory([...r.files, ...(r.omitted || [])].join('\n') || '(carpeta vacía)', 'listado').text; t.view = `📂 Listada la carpeta <code>${esc(a.carpeta || '/')}</code>`;
+    } else if (name === 'escribir_archivo' && (p.write || isNotes(a.ruta))) {
+      let old = null;
+      try { old = (await fsOp(p, { op: 'read', path: a.ruta, raw: true })).raw; } catch {}   // no existe = archivo nuevo
+      t.approval = { path: a.ruta, old, new: a.contenido ?? '', state: 'pending' };
+      render();
+      const ok = await new Promise(res => { approvals[t.tool_call_id] = res; ctrl.signal.addEventListener('abort', () => res(false)); });
+      delete approvals[t.tool_call_id];
+      if (ok) {
+        const r = await fsOp(p, { op: 'write', path: a.ruta, content: a.contenido ?? '' });
+        t.approval.state = 'ok'; t.content = `Guardado ${r.path} (${r.created ? 'creado' : 'modificado'}).`;
+        if (isNotes(r.path) && !(p.context || []).some(isNotes)) {   // las notas nuevas pasan a ser contexto del proyecto
+          p.context = ['USBRAIN.md', ...(p.context || [])];
+          const { exists, ...data } = p; await api('/api/proyectos/' + p.id, { method: 'PUT', body: JSON.stringify(data) });
+          toast('USBRAIN.md añadido a los archivos de contexto del proyecto.', 'info');
+        }
+      } else {
+        t.approval.state = 'no'; t.content = 'El usuario ha RECHAZADO este cambio y el archivo no se ha modificado. No lo repitas salvo que te lo pida; pregúntale qué quiere cambiar.';
+      }
+      // no guardamos el contenido completo dos veces en el historial: la tarjeta conserva lo necesario
+    } else {
+      t.content = `Error: la herramienta "${name}" no existe o no está permitida en este proyecto.`; t.view = `⚠️ Acción no permitida: ${esc(name)}`;
+    }
+  } catch (e) {
+    t.content = 'Error: ' + e.message; t.view = `⚠️ ${esc(e.message)}`;
+  }
+}
+$('#msgs').addEventListener('click', e => {
+  const b = e.target.closest('[data-approve]');
+  if (b && approvals[b.dataset.approve]) approvals[b.dataset.approve](b.dataset.v === '1');
+});
+
+// Carga los proyectos en los dos selectores (barra lateral y ventana de proyectos)
+async function loadProjects(keep) {
+  projects = await api('/api/proyectos');
+  const opts = projects.map(p => `<option value="${p.id}">${esc(p.name)}${p.exists ? '' : ' (no está en este PC)'}</option>`).join('');
+  const v = $('#proj').value;
+  $('#proj').innerHTML = '<option value="">(ninguno)</option>' + opts;
+  $('#proj').value = projects.some(p => p.id === v) ? v : '';
+  $('#pjSel').innerHTML = opts || '<option value="">(no hay proyectos)</option>';
+  if (keep) $('#pjSel').value = keep;
+}
+
+// Estado del proyecto que se está editando en la ventana
+let pj = { id: '', name: '', path: '', write: false, context: [] }, pjFiles = [];
+const isNotes = r => /^usbrain\.md$/i.test(String(r || '').replace(/^[\\/]+/, ''));
+const fileTok = f => { const kb = +(f.match(/\(([\d.,]+) KB\)$/) || [])[1]?.replace(/[.,]/g, '') || 0; return Math.round(kb * 1024 / 3); };
+
+// Rellena la ventana de proyectos con el proyecto elegido
+async function fillProject() {
+  const p = projects.find(p => p.id === $('#pjSel').value);
+  pj = p ? { ...p, context: [...(p.context || [])] } : { id: '', name: '', path: '', write: false, context: [] };
+  $('#pjName').value = pj.name; $('#pjWrite').checked = !!pj.write;
+  $('#pjPath').textContent = pj.path ? pj.path + (pj.exists === false ? '  ⚠️ no existe en este PC' : '') : '(ninguna)';
+  pjFiles = [];
+  if (pj.id && pj.exists) { try { pjFiles = (await fsOp(pj, { op: 'tree' })).files; } catch {} }
+  showCtx();
+}
+// Lista de archivos de contexto del proyecto con su tamaño, y los que se pueden añadir
+function showCtx() {
+  $('#pjCtx').innerHTML = '';
+  let total = 0;
+  pj.context.forEach((r, i) => {
+    const f = pjFiles.find(f => f.startsWith(r + ' ('));
+    const tk = f ? fileTok(f) : 0; total += tk;
+    const d = document.createElement('div'); d.className = 'ctxitem';
+    d.innerHTML = `<code></code><span class="tk">${f ? '≈' + tk + ' tokens' : '⚠️ no existe'}</span><button aria-label="Quitar de contexto">✕</button>`;
+    d.querySelector('code').textContent = r;
+    d.querySelector('button').onclick = () => { pj.context.splice(i, 1); showCtx(); };
+    $('#pjCtx').append(d);
+  });
+  if (total > 4000) {
+    const w = document.createElement('div'); w.className = 'hint'; w.style.color = 'var(--warn)';
+    w.textContent = `≈${total} tokens en total: es mucho para la memoria del chat (16.000). Quita alguno o resúmelo en USBRAIN.md.`;
+    $('#pjCtx').append(w);
+  }
+  const avail = pjFiles.map(f => f.replace(/ \([^)]*\)$/, '')).filter(r => !pj.context.includes(r));
+  $('#pjAddSel').innerHTML = !pj.id ? '<option value="">Guarda el proyecto para ver sus archivos</option>'
+    : avail.length ? avail.map(r => `<option>${esc(r)}</option>`).join('') : '<option value="">(no hay más archivos)</option>';
+  $('#pjAdd').disabled = !avail.length;
+  const hasNotes = pjFiles.some(f => isNotes(f.replace(/ \([^)]*\)$/, '')));
+  $('#pjNotesSt').textContent = !pj.id ? 'Guarda el proyecto primero' : hasNotes ? '✅ USBRAIN.md existe' : 'Aún no existe';
+  $('#pjNotes').disabled = $('#pjGen').disabled = !pj.id || !pj.exists;
+}
+// Guarda el proyecto que se está editando
+async function saveProject(silent) {
+  const name = $('#pjName').value.trim();
+  if (!name) { toast('Ponle un nombre al proyecto.'); return false; }
+  if (!pj.path) { toast('Elige la carpeta del proyecto.'); return false; }
+  pj.id ||= Date.now().toString(36);
+  const { exists, ...data } = { ...pj, name, write: $('#pjWrite').checked };
+  await api('/api/proyectos/' + pj.id, { method: 'PUT', body: JSON.stringify(data) });
+  await loadProjects(pj.id); await fillProject();
+  if (!silent) toast(`Proyecto "${name}" guardado.`, 'info');
+  return true;
+}
+
+// Botones de la ventana de proyectos
+$('#editProj').onclick = async () => { $('#pjSel').value = $('#proj').value || $('#pjSel').value; await fillProject(); $('#pjDlg').showModal(); };
+$('#pjSel').onchange = fillProject;
+$('#pjNew').onclick = async () => { $('#pjSel').value = ''; await fillProject(); $('#pjName').focus(); };
+$('#pjClose').onclick = () => $('#pjDlg').close();
+$('#pjPick').onclick = async () => {
+  $('#pjPick').disabled = true; $('#pjPick').textContent = 'Elige en la ventana de Windows…';
+  try {
+    const r = await api('/api/pickfolder', { method: 'POST' });
+    if (r.path) { pj.path = r.path; $('#pjPath').textContent = r.path; if (!$('#pjName').value) $('#pjName').value = r.path.split('\\').pop(); }
+  } finally { $('#pjPick').disabled = false; $('#pjPick').textContent = 'Elegir carpeta…'; }
+};
+$('#pjAdd').onclick = () => { const r = $('#pjAddSel').value; if (r && !pj.context.includes(r)) { pj.context.push(r); showCtx(); } };
+$('#pjSave').onclick = () => saveProject();
+$('#pjDel').onclick = async () => {
+  if (!pj.id) return;
+  if (!await ask(`¿Quitar el proyecto "${pj.name}" de USBrain? Tu carpeta y sus archivos NO se borran.`, 'Quitar')) return;
+  await api('/api/proyectos/' + pj.id, { method: 'DELETE' });
+  await loadProjects(); $('#pjSel').value = ''; await fillProject();
+};
+
+// --- Notas del proyecto (USBRAIN.md): a mano ---
+const NOTES_TEMPLATE = `# NOMBRE DEL PROYECTO
+
+## Qué es
+(2-4 frases: de qué va, para quién es)
+
+## Tecnologías
+- (lenguaje, motor, librerías...)
+
+## Estructura
+- carpeta/ — para qué sirve
+- archivo principal — qué hace
+
+## Convenciones
+- (estilo de código, nombres, idioma de comentarios...)
+
+## Estado y tareas pendientes
+- [ ] (lo siguiente que hay que hacer)
+`;
+$('#pjNotes').onclick = async () => {
+  if (!await saveProject(true)) return;
+  let txt = NOTES_TEMPLATE.replace('NOMBRE DEL PROYECTO', pj.name);
+  try { txt = (await fsOp(pj, { op: 'read', path: 'USBRAIN.md', raw: true })).raw; } catch {}   // si no existe, plantilla
+  $('#notesTxt').value = txt; notesCount();
+  $('#notesDlg').showModal(); $('#notesTxt').focus();
+};
+// Tamaño de las notas en tokens
+function notesCount() { const n = tok($('#notesTxt').value); $('#notesTok').textContent = `≈${n} tokens` + (n > 3000 ? ' · es largo: la IA tendrá menos memoria para el chat' : ''); }
+$('#notesTxt').oninput = notesCount;
+$('#notesClose').onclick = () => $('#notesDlg').close();
+$('#notesSave').onclick = async () => {
+  await fsOp(pj, { op: 'write', path: 'USBRAIN.md', content: $('#notesTxt').value });
+  if (!pj.context.some(isNotes)) pj.context.unshift('USBRAIN.md');
+  $('#notesDlg').close(); await saveProject(true);
+  toast('Notas guardadas en USBRAIN.md y añadidas al contexto del proyecto.', 'info');
+};
+
+// --- Notas del proyecto: generadas por la IA (chat nuevo con una petición preparada) ---
+const GEN_PROMPT = `Revisa este proyecto y escribe el archivo USBRAIN.md con lo que una IA necesita saber para ayudar en él.
+
+Pasos:
+1. Usa primero lo que ya sabes: la lista de archivos y los archivos de contexto que ya tienes arriba. Si con eso no basta, lee como mucho 4 archivos más, y solo su principio (hasta=60). La memoria del chat es limitada: no leas documentos largos enteros.
+2. Escribe USBRAIN.md en español, conciso (máximo unas 60 líneas), con estas secciones:
+   # Nombre del proyecto
+   ## Qué es (2-4 frases)
+   ## Tecnologías
+   ## Estructura (carpetas y archivos clave, una línea cada uno)
+   ## Convenciones (estilo de código, nombres, idioma)
+   ## Estado y tareas pendientes
+3. No inventes nada. Lo que no esté claro, escríbelo como pregunta marcada con (?) para que el usuario lo complete.
+4. Guárdalo con escribir_archivo en la ruta USBRAIN.md.`;
+$('#pjGen').onclick = async () => {
+  if (state !== 'ready') { toast('Primero levanta un modelo (mejor Nemotron) y espera al punto verde.', 'info'); return; }
+  if (ctrl) { toast('Espera a que termine la respuesta actual.', 'info'); return; }
+  if (!await saveProject(true)) return;
+  $('#pjDlg').close();
+  if (!/nemotron/i.test(loaded || '')) toast('Para revisar un proyecto funciona mejor Nemotron, pero lo intento con el modelo actual.', 'info');
+  cur = { id: Date.now().toString(36), title: `Notas de ${pj.name} (USBRAIN.md)`, messages: [], genNotes: true };
+  $('#proj').value = pj.id; render(); loadList();
+  $('#input').value = GEN_PROMPT; grow();
+  send();
+};
+
+// La caja de escribir crece con el texto
+function grow() { const t = $('#input'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+// Enviar o Parar
+$('#f').onsubmit = e => {
+  e.preventDefault();
+  if (ctrl) { ctrl.abort(); if (!online) fetch(K + '/api/extra/abort', { method: 'POST' }).catch(() => {}); }
+  else send();
+};
+// Enter envía; Mayús+Enter salto de línea
+$('#input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#f').requestSubmit(); } };
+$('#input').oninput = grow;
+// Nuevo chat, levantar y cerrar el modelo
+$('#new').onclick = () => { if (ctrl) return; stopSpeaking(); cur = null; render(); loadList(); $('#input').focus(); };
+$('#load').onclick = async () => {
+  const m = $('#model').value; if (!m) return;
+  try { await api('/api/load', { method: 'POST', body: JSON.stringify({ model: m }) }); poll(); if (settings.rememberModel) saveSettings({ lastModel: m }); } catch (e) { toast(e.message); }
+};
+$('#unload').onclick = async () => { if (ctrl) return; await api('/api/unload', { method: 'POST' }); poll(); };
+
+// --- Carpetas del PC con modelos ---
+let modelDirs = [], pendingCloudOk = false;
+// Muestra las carpetas de modelos guardadas y las sugeridas
+function showDirs(cfg) {
+  modelDirs = cfg.dirs.map(d => d.path);
+  $('#dirsList').innerHTML = '';
+  if (!cfg.dirs.length) $('#dirsList').innerHTML = '<div class="hint">Todavía no hay ninguna carpeta: solo se usan los modelos del pendrive.</div>';
+  cfg.dirs.forEach(d => {
+    const el = document.createElement('div'); el.className = 'ctxitem';
+    el.innerHTML = `<code></code><span class="tk">${d.exists ? `${d.count} modelo${d.count === 1 ? '' : 's'}` : '⚠️ no existe en este PC'}</span><button aria-label="Quitar carpeta">✕</button>`;
+    el.querySelector('code').textContent = d.path;
+    el.querySelector('button').onclick = () => saveDirs(modelDirs.filter(p => p !== d.path));
+    $('#dirsList').append(el);
+  });
+  $('#dirsSugg').innerHTML = cfg.suggested.length ? '<label>Encontradas en este PC</label>' : '';
+  cfg.suggested.forEach(s => {
+    const el = document.createElement('div'); el.className = 'ctxitem';
+    el.innerHTML = `<code></code><span class="tk">${s.count} modelo${s.count === 1 ? '' : 's'}</span><button class="primary" style="padding:2px 10px">Añadir</button>`;
+    el.querySelector('code').textContent = s.path;
+    el.querySelector('button').onclick = () => saveDirs([...modelDirs, s.path]);
+    $('#dirsSugg').append(el);
+  });
+}
+// Guarda la lista de carpetas y refresca el selector de modelos
+async function saveDirs(list) {
+  $('#dirsList').innerHTML = '<div class="hint">Buscando modelos…</div>';
+  showDirs(await api('/api/config', { method: 'PUT', body: JSON.stringify({ modelDirs: list }) }));
+  $('#model').dataset.sig = ''; poll();
+}
+// Botones de la ventana de carpetas
+$('#dirs').onclick = async () => { $('#dirsList').innerHTML = '<div class="hint">Buscando…</div>'; $('#dirsSugg').innerHTML = ''; $('#dirsDlg').showModal(); showDirs(await api('/api/config')); };
+$('#dirsClose').onclick = () => $('#dirsDlg').close();
+$('#dirsAdd').onclick = async () => {
+  $('#dirsAdd').disabled = true; $('#dirsAdd').textContent = 'Elige en la ventana de Windows…';
+  try {
+    const r = await api('/api/pickfolder', { method: 'POST' });
+    if (r.path) {
+      if (/^[A-Z]:\\?$/i.test(r.path)) { toast('Elige una carpeta concreta, no un disco entero: buscar en todo el disco sería muy lento.'); return; }
+      await saveDirs([...modelDirs, r.path]);
+      const n = (await api('/api/config')).dirs.find(d => d.path === r.path)?.count || 0;
+      toast(n ? `Encontrados ${n} modelo${n === 1 ? '' : 's'} en esa carpeta.` : 'En esa carpeta no hay archivos .gguf (ni en sus subcarpetas).', n ? 'info' : 'warn');
+    }
+  } finally { $('#dirsAdd').disabled = false; $('#dirsAdd').textContent = '+ Añadir carpeta…'; }
+};
+
+// --- Servicios online (formato OpenAI). Las claves se quedan en el servidor: la página nunca las ve ---
+const PRESETS = [
+  { id: 'groq', name: 'Groq', base: 'https://api.groq.com/openai/v1', keys: 'https://console.groq.com/keys' },
+  { id: 'gemini', name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keys: 'https://aistudio.google.com/apikey' },
+  { id: 'openrouter', name: 'OpenRouter (modelos gratis)', base: 'https://openrouter.ai/api/v1', keys: 'https://openrouter.ai/keys' },
+  { id: 'cerebras', name: 'Cerebras', base: 'https://api.cerebras.ai/v1', keys: 'https://cloud.cerebras.ai' },
+  { id: 'mistral', name: 'Mistral', base: 'https://api.mistral.ai/v1', keys: 'https://console.mistral.ai/api-keys' },
+  { id: '', name: 'Otro (compatible con OpenAI)', base: 'https://', keys: '' }
+];
+let editingCloud = null;   // id del servicio que se está editando (null = nuevo)
+// Rellena el formulario con el servicio elegido de la lista
+function fillPreset() {
+  const p = PRESETS[$('#cloudPreset').selectedIndex];
+  editingCloud = null;
+  $('#cloudName').value = p.id ? p.name.replace(/ \(.*\)$/, '') : ''; $('#cloudBase').value = p.base; $('#cloudKey').value = '';
+  $('#cloudKey').placeholder = 'Pega aquí tu clave';
+  $('#cloudKeyLink').style.visibility = p.keys ? '' : 'hidden'; $('#cloudKeyLink').href = p.keys || '#';
+}
+// Lista de servicios guardados, con editar y quitar
+async function showCloud() {
+  const list = await api('/api/online');
+  $('#cloudList').innerHTML = list.length ? '' : '<div class="hint">Aún no hay ningún servicio. Elige uno abajo, consigue tu clave gratuita y pégala.</div>';
+  list.forEach(p => {
+    const el = document.createElement('div'); el.className = 'ctxitem';
+    el.innerHTML = `<code></code><span class="tk">${p.count} modelo${p.count === 1 ? '' : 's'} · clave ${esc(p.keyHint)}</span><button class="ed" aria-label="Editar servicio">✎</button><button class="rm" aria-label="Quitar servicio">✕</button>`;
+    el.querySelector('code').textContent = p.name;
+    el.querySelector('.ed').onclick = () => {   // editar: la clave se deja vacía = mantener la guardada
+      editingCloud = p.id; $('#cloudName').value = p.name; $('#cloudBase').value = p.base; $('#cloudKey').value = '';
+      $('#cloudKey').placeholder = `Deja vacío para mantener la clave guardada (${p.keyHint})`; $('#cloudName').focus();
+    };
+    el.querySelector('.rm').onclick = async () => {
+      if (!await ask(`¿Quitar "${p.name}" y su clave de USBrain?`, 'Quitar')) return;
+      await api('/api/online/' + p.id, { method: 'DELETE' }); showCloud(); $('#model').dataset.sig = ''; poll();
+    };
+    $('#cloudList').append(el);
+  });
+}
+// Botones de la ventana de servicios online
+$('#cloudPreset').innerHTML = PRESETS.map(p => `<option>${esc(p.name)}</option>`).join('');
+$('#cloudPreset').onchange = fillPreset;
+$('#cloud').onclick = async () => { fillPreset(); $('#cloudDlg').showModal(); await showCloud(); };
+$('#cloudClose').onclick = () => $('#cloudDlg').close();
+$('#cloudSave').onclick = async () => {
+  const name = $('#cloudName').value.trim();
+  const id = editingCloud || (PRESETS[$('#cloudPreset').selectedIndex].id || name.toLowerCase().replace(/[^a-z0-9]/g, '')) || ('s' + Date.now().toString(36));
+  if (!editingCloud && !$('#cloudKey').value.trim()) { toast('Pega la clave del servicio (la consigues gratis en su web).'); return; }
+  $('#cloudSave').disabled = true; $('#cloudSave').textContent = 'Probando la clave…';
+  try {
+    const r = await api('/api/online/' + id, { method: 'PUT', body: JSON.stringify({ name, base: $('#cloudBase').value.trim(), key: $('#cloudKey').value.trim() }) });
+    toast(`"${name}" funciona: ${r.count} modelo${r.count === 1 ? '' : 's'} disponibles en el selector.`, 'info');
+    fillPreset(); await showCloud(); $('#model').dataset.sig = ''; poll();
+  } catch (e) { toast(e.message, 'error'); }
+  finally { $('#cloudSave').disabled = false; $('#cloudSave').textContent = 'Guardar y probar'; }
+};
+
+
+// --- Adjuntos: texto/código/Word se pegan en el mensaje; las imágenes van como imagen (solo modelos con visión) ---
+const THINKERS = /^(?!.*instruct)(?=.*(qwen|nemotron|deepseek|r1))/i;   // modelos con modo de razonamiento (los "Instruct", como Qwen3-Coder, no razonan nunca)
+const MAX_ATT = 5000;   // tokens aprox. de adjuntos por mensaje (la memoria del chat es de 8192)
+const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|xml|html?|css|scss|js|jsx|ts|tsx|py|cs|java|kt|c|cc|cpp|h|hpp|go|rs|rb|php|ps1|psm1|bat|cmd|sh|sql|ya?ml|toml|ini|cfg|conf|log|gd|gdshader|lua|tex|srt|vue|svelte)$/i;
+const tok = s => Math.round((s || '').length / 3);   // medido con el motor: ~3 caracteres por token en español/JSON
+const pendingTokens = () => pending.reduce((n, f) => n + (f.kind === 'text' ? tok(f.text) : 0), 0);
+const readAs = (f, how) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r[how](f); });
+
+// Reduce una imagen a 1024 px como máximo
+async function shrink(f) {   // las imágenes grandes se reducen a 1024 px: ocupan menos y el modelo no ve más detalle
+  const img = new Image(); img.src = await readAs(f, 'readAsDataURL'); await img.decode();
+  const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+// Añade archivos adjuntos: imágenes, Word, texto/código o PDF
+async function addFiles(files) {
+  for (const f of files) {
+    try {
+      if (f.type.startsWith('image/')) {
+        if (!vision) { toast(cliActive ? `"${f.name}": Claude Code en USBrain todavía no recibe imágenes. Usa Gemma o un modelo ☁️.` : `"${f.name}": para que la IA vea imágenes, levanta Gemma (es el modelo con visión).`); continue; }
+        pending.push({ name: f.name, kind: 'image', data: await shrink(f) });
+      } else if (/\.docx$/i.test(f.name)) {
+        const data = (await readAs(f, 'readAsDataURL')).split(',')[1];
+        const { text } = await api('/api/extract', { method: 'POST', body: JSON.stringify({ name: f.name, data }) });
+        pending.push({ name: f.name, kind: 'text', text });
+      } else if (TEXT_EXT.test(f.name) || f.type.startsWith('text/')) {
+        pending.push({ name: f.name, kind: 'text', text: await f.text() });
+      } else if (/\.pdf$/i.test(f.name)) {
+        const { text, pages } = await pdfText(f);
+        if (text.replace(/\[Página \d+\]/g, '').trim().length < pages * 20) { toast(`"${f.name}" parece un PDF escaneado (fotos de páginas, sin texto dentro): no se puede leer. Si tienes el documento original, adjúntalo en Word o como texto.`); continue; }
+        pending.push({ name: f.name, kind: 'text', text });
+      } else {
+        toast(`"${f.name}": este tipo de archivo no se puede leer. Sí se puede: texto, código, Word (.docx) e imágenes.`);
+      }
+    } catch (e) { toast(`No se pudo leer "${f.name}": ${e.message}`); }
+  }
+  showPending();
+}
+
+// Muestra los adjuntos pendientes encima de la caja de escribir
+function showPending() {
+  $('#att').innerHTML = '';
+  pending.forEach((f, i) => {
+    const d = document.createElement('span');
+    const big = f.kind === 'text' && tok(f.text) > MAX_ATT;
+    d.className = 'chip' + (big ? ' big' : '');
+    d.innerHTML = (f.kind === 'image' ? `<img src="${f.data}" alt="">` : '📄') + `<span></span><button type="button" aria-label="Quitar adjunto">✕</button>`;
+    d.querySelector('span').textContent = f.name + (f.kind === 'text' ? ` · ≈${tok(f.text)} tokens${big ? ' (demasiado largo)' : ''}` : '');
+    d.querySelector('button').onclick = () => { pending.splice(i, 1); showPending(); };
+    $('#att').append(d);
+  });
+}
+
+// Adjuntos de un mensaje ya enviado
+function filesHtml(files) {
+  if (!files || !files.length) return '';
+  return '<div class="files">' + files.map(f => f.kind === 'image'
+    ? `<img src="${f.data}" alt="${esc(f.name)}" title="${esc(f.name)}">`
+    : `<span class="chip">📄 ${esc(f.name)}</span>`).join('') + '</div>';
+}
+
+// Mensaje guardado -> formato que entiende el modelo
+// Mensaje guardado -> formato que entiende el modelo (los adjuntos de texto se pegan; las imágenes van aparte si hay visión)
+function toApi(m) {
+  if (m.role === 'tool') return { role: 'tool', tool_call_id: m.tool_call_id, content: m.content };
+  if (m.role === 'assistant') return m.tool_calls ? { role: 'assistant', content: m.content || '', tool_calls: m.tool_calls } : { role: 'assistant', content: m.content };
+  if (!m.files || !m.files.length) return { role: m.role, content: m.content };
+  let text = m.content;
+  for (const f of m.files) {
+    if (f.kind === 'text') text += `\n\n--- Archivo adjunto: ${f.name} ---\n${f.text}\n--- Fin de ${f.name} ---`;
+    else if (!vision) text += `\n\n[Imagen adjunta "${f.name}": el modelo actual no puede verla]`;
+  }
+  const imgs = vision ? m.files.filter(f => f.kind === 'image') : [];
+  if (!imgs.length) return { role: m.role, content: text };
+  return { role: m.role, content: [{ type: 'text', text }, ...imgs.map(f => ({ type: 'image_url', image_url: { url: f.data } }))] };
+}
+
+// Adjuntar con el clip, pegando o arrastrando a la ventana
+$('#clip').onclick = () => $('#file').click();
+$('#file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#input').onpaste = e => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles([...e.clipboardData.files]); } };
+let dragDepth = 0;
+addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; document.body.classList.add('drag'); } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('drag'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('drag'); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+
+
+// --- Imágenes con Pollinations (online). Quedan en el chat como tarjeta; al modelo solo le llegan si las adjuntas ---
+// Texto -> nombre de archivo sin tildes ni espacios
+const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'imagen';
+// Tarjeta de una imagen creada: generando, error o lista (con adjuntar, otra versión, descargar y guardar en el proyecto)
+function imageHtml(m, i) {
+  const head = `<div class="via">☁️ Pollinations · imagen ${m.w} × ${m.h}</div><div class="imgprompt">${esc(m.prompt)}</div>`;
+  if (m.state === 'gen') return `<div class="card">${head}<span class="act">🎨 Generando la imagen… (suele tardar entre 10 y 40 segundos)</span></div>`;
+  if (m.state === 'error') return `<div class="card no">${head}⛔ ${esc(m.error)}<div class="row"><button data-img="${i}" data-a="retry">🔁 Reintentar</button></div></div>`;
+  const proj = projects.find(p => p.id === $('#proj').value);
+  const save = !proj ? '' : proj.write
+    ? `<div class="row"><input data-img-path="${i}" value="${esc(m.savePath || 'img/' + slug(m.prompt) + '.png')}" aria-label="Ruta dentro del proyecto"><button data-img="${i}" data-a="save">💾 Guardar en ${esc(proj.name)}</button></div>`
+    : `<div class="hint">El proyecto "${esc(proj.name)}" es de solo lectura: no se puede guardar ahí.</div>`;
+  return `<div class="card ok imgcard">${head}<img src="${m.data}" alt="${esc(m.prompt)}">`
+    + `<div class="row"><button data-img="${i}" data-a="attach">📎 Adjuntar para revisarla</button><button data-img="${i}" data-a="again">🔁 Otra versión</button><button data-img="${i}" data-a="dl">⬇️ Descargar</button></div>`
+    + save + (m.saved ? `<div class="hint">✅ Guardada en ${esc(m.saved)}</div>` : '') + '</div>';
+}
+// Guarda el chat abierto en el servidor
+async function saveChat() { cur.updated = Date.now(); await api('/api/chats/' + cur.id, { method: 'PUT', body: JSON.stringify(cur) }); loadList(); }
+// Pide la imagen a Pollinations a través del servidor
+async function generateImage(m, auto) {
+  if (!auto) m.tries = 0;   // reintento a mano: vuelven a contar los automáticos
+  m.state = 'gen'; m.error = ''; render();
+  try {
+    const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: m.prompt, width: m.w, height: m.h, seed: m.seed }) });
+    const j = await r.json().catch(() => ({ error: 'Pollinations ha devuelto una respuesta que no se entiende.' }));
+    if (r.ok) { m.state = 'ok'; m.data = j.data; delete m.tries; }
+    else if (j.limit && (m.tries || 0) < 3) return imageRetry(m, Math.max(5, j.retry || 15));   // saturado: se reintenta solo
+    else {
+      m.state = 'error';
+      m.error = j.limit ? 'Pollinations sigue saturado (es el servicio gratuito sin clave). Prueba dentro de un rato, o pega una clave gratuita en la ventana 🎨 para no depender de estos límites.'
+        : 'Pollinations no ha podido crear la imagen: ' + j.error;
+    }
+  } catch (e) { m.state = 'error'; m.error = friendly(e); }
+  render(); await saveChat();
+}
+// Cuenta atrás en la tarjeta y nuevo intento (máximo 3 automáticos)
+function imageRetry(m, secs) {
+  m.tries = (m.tries || 0) + 1; m.state = 'error';
+  const tick = () => {
+    if (m.state !== 'error' || !cur?.messages.includes(m)) return;   // se reintentó a mano o se cambió de chat
+    m.error = `Pollinations está saturado ahora mismo (es el servicio gratuito sin clave). Lo reintento solo en ${secs} s… (intento ${m.tries} de 3)`;
+    render();
+    if (secs-- <= 0) generateImage(m, true); else setTimeout(tick, 1000);
+  };
+  tick();
+}
+// Convierte una imagen a PNG (para guardarla como .png)
+const toPng = src => new Promise((ok, ko) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); ok(c.toDataURL('image/png')); }; im.onerror = ko; im.src = src; });
+
+$('#msgs').addEventListener('input', e => { const el = e.target.closest('[data-img-path]'); if (el) cur.messages[+el.dataset.imgPath].savePath = el.value; });
+// Botones de las tarjetas de imagen
+$('#msgs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-img]'); if (!b || !cur) return;
+  const m = cur.messages[+b.dataset.img], a = b.dataset.a;
+  if (a === 'retry') generateImage(m);
+  else if (a === 'again') { const n = { role: 'image', prompt: m.prompt, w: m.w, h: m.h, seed: Math.floor(Math.random() * 1e6), state: 'gen' }; cur.messages.push(n); generateImage(n); }
+  else if (a === 'dl') { const l = document.createElement('a'); l.href = m.data; l.download = slug(m.prompt) + (m.data.startsWith('data:image/png') ? '.png' : '.jpg'); l.click(); }
+  else if (a === 'attach') {
+    if (!vision) { toast(cliActive ? 'Claude Code todavía no recibe imágenes: elige Gemma o un modelo ☁️ para revisarla.' : 'Para que la IA vea la imagen, levanta Gemma (el modelo con visión) o elige un modelo ☁️.'); return; }
+    pending.push({ name: slug(m.prompt) + '.jpg', kind: 'image', data: m.data }); showPending(); $('#input').focus();
+    toast('Imagen adjuntada: escribe qué quieres que revise y envía.', 'info');
+  }
+  else if (a === 'save') {
+    const proj = projects.find(p => p.id === $('#proj').value); if (!proj) return;
+    const path = (m.savePath || document.querySelector(`[data-img-path="${b.dataset.img}"]`).value).trim().replace(/\\/g, '/');
+    if (!/\.(png|jpe?g|webp)$/i.test(path)) { toast('La ruta debe terminar en .png, .jpg o .webp'); return; }
+    try {
+      const ex = (await fsOp(proj, { op: 'exists', path })).exists;
+      if (!await ask(`¿Guardar la imagen en "${path}" dentro de "${proj.name}"?` + (ex ? ' Ya existe un archivo con ese nombre: se sustituirá (la versión anterior queda copiada en el pendrive).' : ''), 'Guardar')) return;
+      const data = /\.png$/i.test(path) && !m.data.startsWith('data:image/png') ? await toPng(m.data) : m.data;
+      const r = await fsOp(proj, { op: 'writebin', path, data });
+      m.saved = `${proj.name} / ${r.path}`; m.savePath = path; render(); await saveChat();
+      toast(`Imagen guardada en ${r.path}.`, 'info');
+    } catch (err) { toast(err.message, 'error'); }
+  }
+});
+
+// Ventana 🎨
+$('#paint').onclick = async () => {
+  $('#imgDlg').showModal(); $('#imgPrompt').focus();
+  $('#imgImprove').disabled = state !== 'ready';
+  $('#imgImprove').title = state !== 'ready' ? 'Levanta un modelo para poder mejorar la descripción' : 'Traduce y afina la descripción con el modelo elegido';
+  try { const k = await api('/api/image/key'); $('#imgKeySt').textContent = k.hasKey ? `Clave guardada (${k.hint}): sin límite ni marca de agua.` : 'Sin clave.'; } catch {}
+};
+$('#imgClose').onclick = () => $('#imgDlg').close();
+$('#imgKeySave').onclick = async () => {
+  const k = await api('/api/image/key', { method: 'PUT', body: JSON.stringify({ key: $('#imgKey').value }) });
+  $('#imgKey').value = ''; $('#imgKeySt').textContent = k.hasKey ? `Clave guardada (${k.hint}).` : 'Clave quitada.';
+};
+// ✨ Mejorar: el modelo elegido (local, online o Claude Code) reescribe la descripción en inglés
+// Lee una respuesta en streaming entera y devuelve solo el texto
+async function collectText(r) {
+  if (!r.ok) throw new Error('El modelo no ha podido mejorar la descripción (' + r.status + ').');
+  let out = '';
+  for (const l of (await r.text()).split('\n')) {
+    if (!l.startsWith('data:')) continue;
+    const d = l.slice(5).trim(); if (d === '[DONE]') continue;
+    let j; try { j = JSON.parse(d); } catch { continue; }
+    if (j.usbrain_error) throw new Error(j.usbrain_error);
+    out += j.choices?.[0]?.delta?.content || '';
+  }
+  out = out.replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^["'“]+|["'”]+$/g, '').trim();
+  if (!out) throw new Error('El modelo no ha devuelto ninguna descripción.');
+  return out;
+}
+$('#imgImprove').onclick = async () => {
+  const t = $('#imgPrompt').value.trim(); if (!t) { toast('Escribe primero qué imagen quieres.'); return; }
+  const sys = 'Convierte la petición del usuario en un prompt en INGLÉS para un generador de imágenes: concreto y visual (sujeto, estilo, encuadre, luz, colores), máximo 60 palabras. Responde SOLO con el prompt, sin comillas ni explicaciones.';
+  $('#imgImprove').disabled = true; $('#imgImproveSt').textContent = 'Mejorando…';
+  try {
+    const r = cliActive
+      ? await fetch('/api/cli/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: t, session: crypto.randomUUID(), resume: false, system: sys, effort: 'low', project: '', mode: 'plan' }) })
+      : await fetch(online ? '/api/online/chat' : K + '/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          messages: [{ role: 'system', content: sys }, { role: 'user', content: t }, ...(!online && THINKERS.test(loaded || '') ? [{ role: 'assistant', content: '<think>\n\n</think>\n\n' }] : [])],
+          stream: true, max_tokens: 300 }) });
+    $('#imgPrompt').value = await collectText(r);
+  } catch (e) { toast(e.message, 'error'); }
+  finally { $('#imgImprove').disabled = false; $('#imgImproveSt').textContent = ''; }
+};
+$('#imgGo').onclick = () => {
+  const prompt = $('#imgPrompt').value.trim(); if (!prompt) { toast('Describe la imagen que quieres.'); return; }
+  $('#imgDlg').close();
+  const [w, h] = $('#imgSize').value.split('x').map(Number);
+  if (!cur) cur = { id: Date.now().toString(36), title: ('🎨 ' + prompt).slice(0, 50), messages: [] };
+  const m = { role: 'image', prompt, w, h, seed: Math.floor(Math.random() * 1e6), state: 'gen' };
+  cur.messages.push(m); generateImage(m);
+};
+
+// --- Manual (❓ o F1): se abre dentro de la app sin perder el chat ---
+// Abre el manual (lo carga la primera vez)
+function openHelp() { if (!$('#helpFrame').src) $('#helpFrame').src = 'manual.html'; $('#helpDlg').showModal(); }
+$('#help').onclick = openHelp;
+$('#helpClose').onclick = () => $('#helpDlg').close();
+addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); openHelp(); } });
+addEventListener('message', e => { if (e.data === 'usbrain-cerrar-manual') $('#helpDlg').close(); });   // Escape dentro del manual
+
+// --- Descargar modelos de Hugging Face: búsqueda, valoración para este PC, descargas con progreso y borrado ---
+let hfInfo = null, hfRepo = null, hfWatch = false, hfPrev = {};
+const GB = n => (n / 1073741824).toLocaleString('es', { maximumFractionDigits: 1 }) + ' GB';
+const shortNum = n => n >= 1e6 ? (n / 1e6).toLocaleString('es', { maximumFractionDigits: 1 }) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' mil' : String(n);
+const baseName = n => n.split('/').pop().replace(/-(UD-)?(I?Q\d\w*|BF16|F16|F32)\.gguf$/i, '');
+// ¿Cabe un modelo de este tamaño en la gráfica, en gráfica + RAM, o no cabe?
+function fit(size) {   // ¿cabe? memoria real de la gráfica + RAM, con margen para la memoria del chat
+  const need = size * 1.15 + 0.8 * 1073741824;
+  if (need <= hfInfo.vram) return { c: 'ok', t: '✅ Cabe en la gráfica: rápido' };
+  // RAM que se puede usar: la que sobra tras dejar 8 GB a Windows y los programas (y como poco, la mitad)
+  const ramFree = Math.max(hfInfo.ram * 0.5, hfInfo.ram - 8 * 1073741824);
+  if (need <= hfInfo.vram + ramFree) return { c: 'mid', t: '⚠️ Parte irá a la RAM: más lento' };
+  return { c: 'no', t: '❌ Demasiado grande para este PC' };
+}
+// Abre la ventana de descargas: datos del PC, modelos instalados y los más descargados
+async function hfOpen() {
+  $('#hfDlg').showModal(); hfWatch = true; hfTick();
+  hfInfo = await api('/api/hf/info');
+  $('#hfHw').innerHTML = `Este PC: gráfica de <b>${GB(hfInfo.vram)}</b> y <b>${GB(hfInfo.ram)}</b> de RAM. Espacio libre: `
+    + hfInfo.dest.map(d => `${d.id === 'usb' ? '💾 pendrive' : '🖥️ ' + esc(d.name.split('\\').slice(-2).join('\\'))} <b>${GB(d.free)}</b>`).join(' · ')
+    + (hfInfo.dest.length === 1 ? ' · <i>Para guardar modelos en el PC (más rápido y sin límite de espacio), añade una carpeta con 📂.</i>' : '');
+  hfMine();
+  if (!$('#hfRes').innerHTML) hfSearch();
+}
+// Fila de la lista: lo importante es si encaja en tu PC; el tamaño se estima con los parámetros (versión Q4_K_M ≈ 0,6 bytes por parámetro, o la pequeña si esa no cabe)
+const NOT_CHAT = /speech|audio|asr|tts|embedding|feature-extraction|sentence|classification|image-generation|text-to-image/i;
+// Fila de un modelo en los resultados de búsqueda
+function hfRowHtml(r) {
+  const p = +r.params || 0; let est = p * 0.606, v = est ? fit(est) : null;
+  // Si la Q4_K_M no cabe, se prueba una versión más pequeña (IQ4_XS / Q3 ≈ 0,47 bytes por parámetro)
+  if (v && v.c === 'no' && fit(p * 0.47).c !== 'no') { est = p * 0.47; v = { c: 'mid', t: '⚠️ Solo en versión pequeña (IQ4_XS o Q3): algo peor y más lento' }; }
+  const params = !p ? '' : p >= 1e9 ? `${(p / 1e9).toLocaleString('es', { maximumFractionDigits: 1 })} mil millones de parámetros` : `${Math.round(p / 1e6)} millones de parámetros`;
+  const notChat = NOT_CHAT.test(r.task + ' ' + r.arch) || /^(audiocpp|whisper|clip|bert|nomic-bert|t5|wavtokenizer|outetts)/i.test(r.arch);
+  const date = r.updated && !isNaN(new Date(r.updated)) ? ' · actualizado el ' + new Date(r.updated).toLocaleDateString('es') : '';
+  return `<button class="hfrow ${v && !notChat ? v.c : ''}" data-repo="${esc(r.id)}"><b>${esc(r.id.split('/')[1])}</b>`
+    + (notChat ? '<span class="nochat">⚠️ No es un modelo de chat (audio, imágenes o búsqueda): USBrain no lo puede usar para conversar</span>'
+       : v ? `<span class="fitline">${params} · versión recomendada ≈ ${GB(est)} · ${v.t}</span>` : '')
+    + `<span>${esc(r.id.split('/')[0])} · ⬇️ ${shortNum(r.downloads)} descargas · ❤️ ${shortNum(r.likes)} me gusta${date}</span></button>`;
+}
+// Busca modelos en Hugging Face
+async function hfSearch() {
+  hfRepo = null; $('#hfRes').innerHTML = '<p class="hint">Buscando en Hugging Face…</p>';
+  try {
+    const list = await api('/api/hf/search?q=' + encodeURIComponent($('#hfQ').value.trim()));
+    $('#hfRes').innerHTML = (!$('#hfQ').value.trim() ? '<p class="hint" style="margin:4px 0">Los más descargados:</p>' : '')
+      + (list.length ? list.map(hfRowHtml).join('')
+        : '<p class="hint">No hay modelos con ese nombre en formato .gguf.</p>');
+  } catch (e) { $('#hfRes').innerHTML = `<p class="hint">⛔ ${esc(e.message)}</p>`; }
+}
+// Versiones (archivos .gguf) de un modelo, con la recomendada y los botones de destino
+async function hfFiles(repo) {
+  hfRepo = repo; $('#hfRes').innerHTML = '<p class="hint">Cargando versiones…</p>';
+  try {
+    const files = (await api('/api/hf/files?repo=' + encodeURIComponent(repo))).filter(f => !f.split);
+    const main = files.filter(f => !f.mmproj), vis = files.filter(f => f.mmproj);
+    const fitsGpu = main.filter(f => fit(f.size).c === 'ok');
+    const star = (fitsGpu.filter(f => /Q4_K_M/i.test(f.path)).at(-1) || fitsGpu.at(-1))?.path;
+    const dests = f => hfInfo.dest.map((d, i) => {
+      const room = d.free > f.size + 200 * 1048576;
+      return `<button data-dl="${esc(f.path)}" data-dest="${d.id}" ${room ? '' : 'disabled'} title="${room ? 'Guardar en ' + esc(d.name) : 'No cabe: hay ' + GB(d.free) + ' libres'}">${d.id === 'usb' ? '💾 Pendrive' : '🖥️ PC' + (hfInfo.dest.length > 2 ? ' ' + i : '')}</button>`;
+    }).join('');
+    const row = f => { const v = fit(f.size); return `<div class="hffile ${v.c}"><div><code>${esc(f.path.split('/').pop())}</code>${f.path === star ? ' <b class="star">⭐ Recomendado</b>' : ''}<div class="hint">${GB(f.size)} · ${v.t}</div></div><div class="hfbtns">${dests(f)}</div></div>`; };
+    $('#hfRes').innerHTML = `<div class="row" style="margin:0 0 8px"><button id="hfBack">← Volver</button><b style="overflow-wrap:anywhere">${esc(repo)}</b><a href="https://huggingface.co/${esc(repo)}" target="_blank" rel="noopener" style="color:var(--accent);margin-left:auto;font-size:13px">Ver ficha ↗</a></div>`
+      + (main.length ? '<p class="hint" style="margin:0 0 6px">Cada versión es el mismo modelo comprimido de otra forma: más pequeña = más rápida, pero algo menos precisa. Q4_K_M suele ser el mejor equilibrio.</p>' + main.map(row).join('') : '<p class="hint">Este modelo no tiene versiones de un solo archivo (está dividido en partes, todavía no se pueden descargar desde aquí).</p>')
+      + (vis.length ? '<p class="hint" style="margin:12px 0 6px"><b>🖼️ Visión (opcional):</b> descárgalo además del modelo, en el mismo sitio, para que pueda ver imágenes.</p>' + vis.map(f => `<div class="hffile"><div><code>${esc(f.path.split('/').pop())}</code><div class="hint">${GB(f.size)}</div></div><div class="hfbtns">${dests(f).replaceAll('data-dl=', `data-vision="${esc(baseName(main.at(-1)?.path || repo))}" data-dl=`)}</div></div>`).join('') : '');
+    $('#hfRes').dataset.files = JSON.stringify(files);
+  } catch (e) { $('#hfRes').innerHTML = `<p class="hint">⛔ ${esc(e.message)}</p>`; }
+}
+// Clic en un resultado, en Volver o en un botón de descarga
+$('#hfRes').addEventListener('click', async e => {
+  const r = e.target.closest('[data-repo]'); if (r) return hfFiles(r.dataset.repo);
+  if (e.target.closest('#hfBack')) return hfSearch();
+  const b = e.target.closest('[data-dl]'); if (!b) return;
+  const f = JSON.parse($('#hfRes').dataset.files).find(x => x.path === b.dataset.dl);
+  const d = hfInfo.dest.find(x => x.id === b.dataset.dest);
+  if (fit(f.size).c === 'no' && !await ask(`"${f.path.split('/').pop()}" es demasiado grande para este PC: probablemente no podrás cargarlo. ¿Descargarlo igualmente?`, 'Descargar')) return;
+  // En el pendrive, la visión se renombra para que USBrain la empareje con su modelo (mmproj-<modelo>-…)
+  const rename = b.dataset.vision && d.id === 'usb' ? `mmproj-${b.dataset.vision}-${f.path.split('/').pop().replace(/^mmproj-?/i, '')}` : '';
+  try {
+    await api('/api/hf/download', { method: 'POST', body: JSON.stringify({ repo: hfRepo, path: f.path, dest: d.id, size: f.size, sha: f.sha, rename }) });
+    toast(`Descargando ${f.path.split('/').pop()} en ${d.id === 'usb' ? 'el pendrive' : 'el PC'}. Puedes seguir usando USBrain mientras tanto.`, 'info');
+    hfWatch = true; hfTick();
+  } catch (err) { toast(err.message, 'error'); }
+});
+// Progreso de descargas: dentro de la ventana y un indicador en la cabecera aunque la ventana esté cerrada
+// Progreso de descargas: dentro de la ventana y un indicador en la cabecera aunque la ventana esté cerrada
+async function hfTick() {
+  let list = [];
+  try { list = await api('/api/hf/downloads'); } catch { return; }
+  const now = Date.now(), active = list.filter(j => j.state === 'down' || j.state === 'verify');
+  $('#hfDl').innerHTML = list.map(j => {
+    const p = hfPrev[j.id], speed = p && j.state === 'down' ? (j.done - p.done) / ((now - p.t) / 1000) : 0;
+    hfPrev[j.id] = { done: j.done, t: now };
+    const pct = j.total ? Math.floor(j.done * 100 / j.total) : 0;
+    const eta = speed > 0 ? Math.round((j.total - j.done) / speed) : 0;
+    const st = { down: `${GB(j.done)} de ${GB(j.total)} · ${(speed / 1048576).toFixed(1)} MB/s${eta ? ' · quedan ' + (eta > 90 ? Math.round(eta / 60) + ' min' : eta + ' s') : ''}`, verify: 'Comprobando la huella SHA-256…', ok: '✅ Listo: ya está en el selector de modelos', error: '⛔ ' + esc(j.error), cancel: 'Cancelada' }[j.state];
+    return `<div class="hfjob ${j.state}"><div class="row" style="margin:0"><code style="flex:1;overflow-wrap:anywhere">${esc(j.file)}</code><span class="hint">${esc(j.dest === 'Pendrive' ? '💾 pendrive' : '🖥️ PC')}</span><button data-cancel="${j.id}" title="${j.state === 'down' || j.state === 'verify' ? 'Cancelar la descarga' : 'Quitar de la lista'}">✕</button></div>`
+      + `<progress max="100" value="${j.state === 'ok' ? 100 : pct}"></progress><div class="hint">${st}</div></div>`;
+  }).join('');
+  $('#dlInd').textContent = active.length ? `⬇️ ${active.length === 1 ? Math.floor(active[0].done * 100 / (active[0].total || 1)) + '%' : active.length + ' descargas'}` : '';
+  if (list.some(j => j.state === 'ok' && !hfPrev[j.id]?.counted)) { list.filter(j => j.state === 'ok').forEach(j => hfPrev[j.id].counted = true); $('#model').dataset.sig = ''; poll(); if ($('#hfDlg').open) hfMine(); }
+  hfWatch = active.length > 0 || $('#hfDlg').open;
+}
+setInterval(() => { if (hfWatch) hfTick(); }, 1500);
+// Cancelar o quitar una descarga
+$('#hfDl').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cancel]'); if (!b) return;
+  await api('/api/hf/cancel', { method: 'POST', body: JSON.stringify({ id: b.dataset.cancel }) }); hfTick();
+});
+// Modelos locales instalados, con botón para borrarlos
+function hfMine() {
+  const mine = models.filter(m => m.source === 'usb' || m.source === 'pc');
+  $('#hfMineList').innerHTML = mine.map(m => `<div class="ctxitem"><code>${esc(m.name)}</code><span class="tk">${m.source === 'usb' ? '💾' : '🖥️'} ${m.gb} GB</span>${m.id === loaded ? '<span class="tk">(cargado)</span>' : `<button data-del="${esc(m.id)}" aria-label="Borrar ${esc(m.name)}">🗑</button>`}</div>`).join('') || '<div class="hint">No hay modelos locales.</div>';
+}
+// Borrar un modelo del disco
+$('#hfMineList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const m = models.find(x => x.id === b.dataset.del);
+  if (!await ask(`¿Borrar "${m.name}" (${m.gb} GB) del ${m.source === 'usb' ? 'pendrive' : 'PC'}? El archivo se elimina del disco y no se puede deshacer.`, 'Borrar')) return;
+  try { await api('/api/models/delete', { method: 'POST', body: JSON.stringify({ id: m.id }) }); $('#model').dataset.sig = ''; await poll(); hfMine(); hfInfo = await api('/api/hf/info'); toast(`"${m.name}" borrado.`, 'info'); }
+  catch (err) { toast(err.message, 'error'); }
+});
+// Botones de la ventana de descargas
+$('#hfBtn').onclick = hfOpen;
+$('#hfClose').onclick = () => $('#hfDlg').close();
+$('#hfGo').onclick = hfSearch;
+$('#hfQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hfSearch(); } });
+
+
+// --- Buscar en el historial (sin distinguir mayúsculas ni tildes) ---
+// Texto sin tildes y en minúsculas, para comparar
+const fold = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function markHit(text, q) {   // resalta la coincidencia; quitar tildes no cambia las posiciones
+  const p = fold(text).indexOf(fold(q));
+  return p < 0 ? esc(text) : esc(text.slice(0, p)) + '<mark>' + esc(text.slice(p, p + q.length)) + '</mark>' + esc(text.slice(p + q.length));
+}
+let searchTimer = null;
+// Busca en el historial y muestra los chats con sus fragmentos
+async function runSearch() {
+  const q = $('#hsearch').value.trim();
+  $('#hsearchClear').hidden = !q;
+  if (q.length < 2) return loadList(true);
+  let res = [];
+  try { res = await api('/api/chats/search?q=' + encodeURIComponent(q)); } catch (e) { toast(e.message, 'error'); return; }
+  if ($('#hsearch').value.trim() !== q) return;   // ya se ha escrito otra cosa
+  $('#list').innerHTML = res.length ? `<div class="hint" style="padding:2px 8px">${res.length} chat${res.length === 1 ? '' : 's'} con "${esc(q)}"</div>` : '<div class="hint" style="padding:8px">Sin resultados.</div>';
+  for (const c of res) {
+    const d = document.createElement('div'); d.className = 'sres';
+    d.innerHTML = `<button class="stitle" data-open="${esc(c.id)}" data-i="${c.hits[0]?.idx ?? ''}">${markHit(c.title || 'Sin título', q)}</button>`
+      + c.hits.map(h => `<button class="shit" data-open="${esc(c.id)}" data-i="${h.idx}"><span>${h.role === 'user' ? 'Tú' : h.role === 'image' ? '🎨' : h.role === 'summary' ? '🗜️' : 'IA'}:</span> ${markHit(h.snippet, q)}</button>`).join('');
+    $('#list').append(d);
+  }
+}
+// Abre un chat y salta al mensaje encontrado
+async function openChatAt(id, idx) {
+  if (ctrl) return;
+  stopSpeaking();
+  cur = await api('/api/chats/' + id);
+  $('#prof').value = cur.profile || ''; $('#proj').value = cur.project || '';
+  render();
+  const el = idx !== '' && $(`#msgs [data-i="${idx}"]`);
+  if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); }
+}
+// Buscar mientras se escribe (300 ms después de la última tecla)
+$('#hsearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); });
+$('#hsearch').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#hsearch').value = ''; runSearch(); } });
+$('#hsearchClear').onclick = () => { $('#hsearch').value = ''; runSearch(); $('#hsearch').focus(); };
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openChatAt(b.dataset.open, b.dataset.i); });
+
+// --- PDF: texto de cada página con pdf.js (Mozilla), guardado en app\vendor: funciona sin internet ---
+let pdfjsLib = null;
+// Extrae el texto de cada página de un PDF
+async function pdfText(file) {
+  if (!pdfjsLib) { pdfjsLib = await import('/vendor/pdf.min.mjs'); pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs'; }
+  let doc;
+  try { doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; }
+  catch (e) { throw new Error(/password/i.test(e.name + e.message) ? 'el PDF está protegido con contraseña' : 'no parece un PDF válido'); }
+  let out = '';
+  for (let i = 1; i <= doc.numPages; i++) {
+    const c = await (await doc.getPage(i)).getTextContent();
+    out += `\n\n[Página ${i}]\n` + c.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('').replace(/[ \t]+\n/g, '\n');
+  }
+  return { text: out.trim(), pages: doc.numPages };
+}
+
+// --- Exportar chats: Markdown, Word (lo genera el servidor) y PDF (versión clara + "Guardar como PDF" de Windows) ---
+const WHO = { user: 'Tú', assistant: 'IA', image: '🎨 Imagen creada', summary: '🗜️ Resumen (chat compactado)' };
+// Mensajes que se exportan, en un formato común para los tres tipos
+function exportItems(c) {
+  return c.messages.filter(m => m.role === 'user' || (m.role === 'assistant' && (m.content || '').trim()) || (m.role === 'image' && m.data) || (m.role === 'summary' && !m.busy))
+    .map(m => ({ who: m.role, text: m.role === 'image' ? m.prompt : (m.content || '').trim(), data: m.role === 'image' ? m.data : null,
+      extra: m.files?.length ? 'Adjuntos: ' + m.files.map(f => f.name).join(', ') : (m.via || '') }));
+}
+// Descarga un archivo generado en la página
+function saveFile(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+// Versión del chat para imprimir o guardar como PDF
+function printHtml(c, items) {
+  const when = new Date().toLocaleString('es');
+  const body = items.map(it => `<section class="${it.who}"><h2>${WHO[it.who]}</h2>${it.extra ? `<p class="x">${esc(it.extra)}</p>` : ''}`
+    + (it.who === 'image' ? `<p class="x">${esc(it.text)}</p><img src="${it.data}" alt="">` : it.who === 'user' ? `<p class="u">${esc(it.text).replace(/\n/g, '<br>')}</p>` : `<div>${md(it.text)}</div>`) + '</section>').join('');
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(c.title || 'Chat')}</title><style>
+    body { font:11pt/1.5 "Segoe UI", sans-serif; color:#222; margin:0; }
+    h1 { color:#1b6e99; font-size:20pt; margin:0 0 2px; } .meta { color:#888; font-size:9pt; margin-bottom:14px; }
+    h2 { font-size:10.5pt; color:#1b6e99; margin:14px 0 4px; border-bottom:1px solid #ddd; padding-bottom:2px; }
+    .u { background:#eef4f8; padding:6px 10px; border-radius:6px; } .x { color:#888; font-size:9pt; margin:2px 0; }
+    img { max-width:60%; border-radius:6px; } pre { background:#f4f4f4; padding:8px; border-radius:6px; white-space:pre-wrap; font-size:9pt; }
+    code { background:#f4f4f4; padding:0 3px; border-radius:3px; } section { break-inside:avoid-page; } @page { margin:16mm; }
+  </style></head><body><h1>${esc(c.title || 'Chat')}</h1><div class="meta">Exportado desde USBrain el ${when}</div>${body}</body></html>`;
+}
+// Exporta un chat en el formato elegido: md, docx o pdf
+async function exportChat(id, fmt) {
+  const c = await api('/api/chats/' + id), items = exportItems(c), base = slug(c.title || 'chat');
+  if (!items.length) { toast('Ese chat está vacío: no hay nada que exportar.'); return; }
+  if (fmt === 'md') {
+    const text = `# ${c.title || 'Chat'}\n\n_Exportado desde USBrain el ${new Date().toLocaleString('es')}_\n\n`
+      + items.map(it => `## ${WHO[it.who]}\n\n${it.extra ? '_' + it.extra + '_\n\n' : ''}${it.who === 'image' ? '> ' + it.text + '\n\n_(La imagen no se incluye en Markdown: exporta a PDF para verla.)_' : it.text}`).join('\n\n');
+    saveFile(base + '.md', new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    toast('Exportado como Markdown: lo tienes en tu carpeta de Descargas.', 'info');
+  } else if (fmt === 'docx') {
+    const r = await api('/api/export/docx', { method: 'POST', body: JSON.stringify({ title: c.title || 'Chat', items: items.map(({ data, ...x }) => x) }) });
+    saveFile(base + '.docx', new Blob([Uint8Array.from(atob(r.data), ch => ch.charCodeAt(0))], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    toast('Exportado como Word: lo tienes en tu carpeta de Descargas.' + (items.some(i => i.who === 'image') ? ' Las imágenes no se incluyen en Word: exporta a PDF para verlas.' : ''), 'info');
+  } else {
+    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; f.title = 'Versión para imprimir';
+    document.body.append(f);
+    f.contentDocument.open(); f.contentDocument.write(printHtml(c, items)); f.contentDocument.close();
+    await Promise.all([...f.contentDocument.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    f.contentWindow.focus(); f.contentWindow.print();   // en la ventana de imprimir, elige "Guardar como PDF"
+    setTimeout(() => f.remove(), 120000);
+  }
+}
+let exportId = null;
+// Abre la ventana de exportar para un chat
+function openExport(id, title) { exportId = id; $('#expT').textContent = `📤 Exportar "${title || 'Chat'}"`; $('#expDlg').showModal(); }
+$('#expDlg').addEventListener('click', async e => {
+  const b = e.target.closest('[data-fmt]'); if (!b) return;
+  $('#expDlg').close();
+  try { await exportChat(exportId, b.dataset.fmt); } catch (err) { toast('No se ha podido exportar: ' + err.message, 'error'); }
+});
+$('#expClose').onclick = () => $('#expDlg').close();
+
+
+// --- Plantillas: textos guardados que se insertan en la caja (botón 📝 o escribiendo "/" al principio) ---
+let templates = [], tplSel = 0;
+// Carga las plantillas del servidor
+async function loadTemplates() { try { templates = await api('/api/plantillas'); } catch { templates = []; } }
+// Muestra el menú de plantillas filtrado por nombre; devuelve la lista mostrada
+function showTplMenu(filter) {
+  const f = fold(filter || ''), list = templates.filter(t => fold(t.name).includes(f));
+  tplSel = Math.min(tplSel, Math.max(0, list.length - 1));
+  $('#tplMenu').innerHTML = (list.length ? list.map((t, i) => `<button type="button" class="${i === tplSel ? 'sel' : ''}" data-tpl="${esc(t.id)}"><b>${esc(t.name)}</b><span>${esc(t.text.trim().slice(0, 70))}${t.text.trim().length > 70 ? '…' : ''}</span></button>`).join('')
+    : '<div class="hint" style="padding:6px 10px">Ninguna plantilla con ese nombre.</div>')
+    + '<button type="button" class="manage" data-tpl-manage="1">⚙ Gestionar plantillas</button>';
+  $('#tplMenu').hidden = false;
+  return list;
+}
+// Cierra el menú de plantillas
+function hideTplMenu() { $('#tplMenu').hidden = true; tplSel = 0; }
+// Inserta una plantilla en la caja de escribir
+function insertTemplate(t) {
+  const ta = $('#input'), slash = /^\/\S*$/.test(ta.value);   // si se abrió con "/", la plantilla sustituye a ese "/…"
+  if (slash) ta.value = t.text;
+  else { const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + t.text + ta.value.slice(b); }
+  hideTplMenu(); grow(); ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length;
+}
+// Botón 📝 y clics en el menú
+$('#tplBtn').onclick = async e => { e.stopPropagation(); if (!$('#tplMenu').hidden) return hideTplMenu(); await loadTemplates(); showTplMenu(''); };
+$('#tplMenu').addEventListener('click', e => {
+  if (e.target.closest('[data-tpl-manage]')) { hideTplMenu(); openTplDlg(); return; }
+  const b = e.target.closest('[data-tpl]'); if (b) insertTemplate(templates.find(t => t.id === b.dataset.tpl));
+});
+document.addEventListener('click', e => { if (!e.target.closest('#tplMenu, #tplBtn')) hideTplMenu(); });
+// Atajo "/": al escribir "/" al principio de la caja se filtra el menú; Enter inserta, flechas eligen, Escape cierra
+$('#input').addEventListener('input', async () => {
+  const v = $('#input').value;
+  if (/^\/\S*$/.test(v)) { if (!templates.length) await loadTemplates(); tplSel = 0; showTplMenu(v.slice(1)); } else if (!$('#tplMenu').hidden && v.startsWith('/') === false) hideTplMenu();
+});
+$('#input').addEventListener('keydown', e => {
+  if ($('#tplMenu').hidden || !/^\/\S*$/.test($('#input').value)) return;
+  const list = templates.filter(t => fold(t.name).includes(fold($('#input').value.slice(1))));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); tplSel = (tplSel + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % Math.max(1, list.length); showTplMenu($('#input').value.slice(1)); }
+  else if (e.key === 'Enter' && list.length) { e.preventDefault(); e.stopImmediatePropagation(); insertTemplate(list[tplSel] || list[0]); }
+  else if (e.key === 'Escape') { e.preventDefault(); hideTplMenu(); }
+}, true);
+// Gestionar plantillas
+let tplEditing = '';
+// Abre la ventana de gestionar plantillas
+async function openTplDlg(id) {
+  await loadTemplates();
+  $('#tplSel').innerHTML = templates.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('') || '<option value="">(no hay plantillas)</option>';
+  if (id) $('#tplSel').value = id;
+  fillTpl(); $('#tplDlg').showModal();
+}
+// Rellena el formulario con la plantilla elegida
+function fillTpl() { const t = templates.find(x => x.id === $('#tplSel').value) || { id: '', name: '', text: '' }; tplEditing = t.id; $('#tplName').value = t.name; $('#tplText').value = t.text; }
+$('#tplSel').onchange = fillTpl;
+$('#tplNew').onclick = () => { $('#tplSel').value = ''; tplEditing = ''; $('#tplName').value = ''; $('#tplText').value = ''; $('#tplName').focus(); };
+$('#tplClose').onclick = () => $('#tplDlg').close();
+$('#tplSave').onclick = async () => {
+  const name = $('#tplName').value.trim(), text = $('#tplText').value;
+  if (!name || !text.trim()) { toast('Pon un nombre y el texto de la plantilla.'); return; }
+  const id = tplEditing || Date.now().toString(36);
+  await api('/api/plantillas/' + id, { method: 'PUT', body: JSON.stringify({ id, name, text }) });
+  await openTplDlg(id); toast(`Plantilla "${name}" guardada.`, 'info');
+};
+$('#tplDel').onclick = async () => {
+  if (!tplEditing) return;
+  if (!await ask(`¿Borrar la plantilla "${$('#tplName').value}"?`)) return;
+  await api('/api/plantillas/' + tplEditing, { method: 'DELETE' }); await openTplDlg();
+};
+
+
+// --- Leer en voz alta: voces de Windows instaladas en el PC (no sale nada a internet) ---
+let speakingIdx = null;
+// Voz de Windows en español: la de Ajustes, o Laura, Helena o Pablo
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => v.localService && /^es/i.test(v.lang));   // solo voces locales en español
+  return [settings.voice, 'Laura', 'Helena', 'Pablo'].filter(Boolean).map(n => vs.find(v => v.name.includes(n))).find(Boolean) || vs[0] || null;
+}
+function speakable(t) {   // fuera código y símbolos de formato, para que no lea "asterisco asterisco"
+  return String(t || '').replace(/```[\s\S]*?(```|$)/g, '. Bloque de código omitido. ').replace(/`([^`]+)`/g, '$1')
+    .replace(/https?:\/\/\S+/g, 'enlace').replace(/[*_#>|~]+/g, ' ').replace(/^\s*[-•]\s+/gm, '').replace(/\s+/g, ' ').trim();
+}
+// Para la lectura en voz alta
+function stopSpeaking() { speechSynthesis.cancel(); speakingIdx = null; document.querySelectorAll('.speak.on').forEach(b => { b.classList.remove('on'); b.textContent = '🔊'; }); }
+// Lee en voz alta una respuesta (o la para si ya se estaba leyendo)
+function speak(i) {
+  if (speakingIdx === i) return stopSpeaking();
+  stopSpeaking();
+  const voice = pickVoice();
+  if (!voice) { toast('No hay voces en español instaladas en este PC. Añádelas en Configuración de Windows → Hora e idioma → Voz.'); return; }
+  // Por frases: las voces se cortan con textos muy largos de una vez
+  const parts = speakable(cur.messages[i].content).match(/[^.!?¿¡]+[.!?]*|\S+/g) || [];
+  if (!parts.length) return;
+  speakingIdx = i;
+  const btn = $(`#msgs [data-speak="${i}"]`); if (btn) { btn.classList.add('on'); btn.textContent = '⏹'; }
+  parts.forEach((p, k) => {
+    const u = new SpeechSynthesisUtterance(p.trim()); u.voice = voice; u.lang = voice.lang; u.rate = +settings.rate || 1.05;
+    if (k === parts.length - 1) u.onend = () => { if (speakingIdx === i) stopSpeaking(); };
+    speechSynthesis.speak(u);
+  });
+}
+speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {};   // Edge carga las voces en segundo plano
+$('#msgs').addEventListener('click', e => { const b = e.target.closest('[data-speak]'); if (b) speak(+b.dataset.speak); });
+
+
+// --- Dictado 🎤: graba el micrófono y lo transcribe Whisper dentro del motor local (el audio no sale del PC) ---
+let rec = null, recChunks = [], recTimer = null, recStart = 0, transcribeOk = false;
+// El audio del navegador viene comprimido (webm): se pasa a WAV de 16 kHz y un canal, que es lo que entiende Whisper
+async function toWav16k(blob) {
+  const raw = await new AudioContext().decodeAudioData(await blob.arrayBuffer());
+  const off = new OfflineAudioContext(1, Math.ceil(raw.duration * 16000), 16000);
+  const src = off.createBufferSource(); src.buffer = raw; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 0x7fff, true));
+  return new Blob([buf], { type: 'audio/wav' });
+}
+// Envía el audio a Whisper (dentro del motor) y devuelve el texto
+async function transcribe(blob) {
+  const wav = await toWav16k(blob);
+  const b64 = (await readAs(wav, 'readAsDataURL')).split(',')[1];
+  const r = await fetch(K + '/api/extra/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio_data: b64, prompt: '', suppress_non_speech: false, langcode: 'es' }) });
+  if (!r.ok) throw new Error('el motor no ha podido transcribir (' + r.status + ')');
+  return ((await r.json()).text || '').trim();
+}
+// Inserta texto donde está el cursor de la caja de escribir
+function insertAtCursor(t) {
+  const ta = $('#input'), a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+  const pre = ta.value.slice(0, a), sep = pre && !/\s$/.test(pre) ? ' ' : '';
+  ta.value = pre + sep + t + ta.value.slice(b); grow(); ta.focus(); ta.selectionStart = ta.selectionEnd = (pre + sep + t).length;
+}
+// Botón del micrófono: grabando (con el tiempo), disponible o desactivado
+function micLabel() {
+  const b = $('#mic');
+  if (rec) { const s = Math.floor((Date.now() - recStart) / 1000); b.textContent = `⏺ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; b.classList.add('rec'); b.title = 'Pulsa para terminar y transcribir'; return; }
+  b.classList.remove('rec'); b.textContent = '🎤';
+  b.disabled = !transcribeOk;
+  b.title = transcribeOk ? 'Dictar: pulsa, habla y vuelve a pulsar (se transcribe en tu PC, sin internet)'
+    : online ? 'El dictado funciona con los modelos locales (Gemma o Nemotron): Whisper va dentro del motor local'
+    : 'Levanta Gemma o Nemotron para poder dictar';
+}
+// Empieza a grabar (máximo 2 minutos); al parar, transcribe
+async function startRec() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { toast(e.name === 'NotFoundError' ? 'No se encuentra ningún micrófono en este PC.' : 'No hay permiso para usar el micrófono. Permítelo cuando la ventana lo pregunte (o en Configuración de Windows → Privacidad → Micrófono).', 'error'); return; }
+  recChunks = []; rec = new MediaRecorder(stream);
+  rec.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(recChunks, { type: rec.mimeType }); rec = null; clearInterval(recTimer);
+    $('#mic').textContent = '⏳'; $('#mic').disabled = true; $('#mic').title = 'Transcribiendo…';
+    try { const t = await transcribe(blob); if (t) insertAtCursor(t); else toast('No se ha entendido nada. Habla un poco más cerca del micrófono.', 'info'); }
+    catch (e) { toast('No se ha podido transcribir: ' + e.message, 'error'); }
+    finally { micLabel(); }
+  };
+  rec.start(); recStart = Date.now(); micLabel();
+  recTimer = setInterval(() => { micLabel(); if (Date.now() - recStart > 120000) rec?.stop(); }, 500);   // máximo 2 minutos
+}
+$('#mic').onclick = () => rec ? rec.stop() : startRec();
+
+
+// --- Comparar modelos: la misma pregunta a dos modelos a la vez, en dos columnas ---
+// Solo cabe un modelo local cargado: se puede comparar el local con uno online o Claude, o dos de estos entre sí.
+let localLoadedId = null;
+// Datos de un modelo por su id, tipo (local, online o cli) y nombre corto
+const modelOf = id => models.find(x => x.id === id);
+const kindOf = id => { const m = modelOf(id); return m?.source === 'online' ? 'online' : m?.source === 'cli' ? 'cli' : 'local'; };
+const nameOf = id => (modelOf(id)?.name || String(id).split(/[\\/]/).pop()).replace(/\.gguf$/i, '');
+// Modelos con los que se puede comparar el actual
+function compareOptions() {
+  const list = models.filter(m => (m.source === 'online' || m.source === 'cli') && m.id !== loaded);
+  if (online && localLoadedId && modelOf(localLoadedId)) list.unshift(modelOf(localLoadedId));   // el local cargado en segundo plano
+  return list;
+}
+// Rellena el selector de Comparar (solo si ha cambiado)
+function refreshCompare() {
+  const opts = state === 'ready' ? compareOptions() : [], sel = $('#cmp'), keep = sel.value, sig = opts.map(m => m.id).join('|') + '#' + loaded;
+  if (sel.dataset.sig === sig) return;
+  sel.dataset.sig = sig;
+  sel.innerHTML = '<option value="">(no)</option>' + opts.map(m => `<option value="${esc(m.id)}">${m.source === 'cli' ? '🧩' : m.source === 'online' ? '☁️' : '💾'} ${esc(nameOf(m.id))}</option>`).join('');
+  sel.value = opts.some(m => m.id === keep) ? keep : '';
+  sel.disabled = !opts.length;
+  sel.title = opts.length ? 'La próxima pregunta irá a los dos modelos a la vez y verás las dos respuestas lado a lado'
+    : 'Para comparar hace falta un segundo modelo: añade un servicio ☁️ o usa Claude 🧩 (solo cabe un modelo local cargado a la vez)';
+  $('#cmpLbl').style.opacity = opts.length ? '' : '.4';
+}
+async function readStream(r, on) {   // lee una respuesta palabra a palabra (local, online o Claude) y llama a on(texto)
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || j.error || 'Error ' + r.status); }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); const lines = buf.split('\n'); buf = lines.pop();
+    for (const l of lines) {
+      if (!l.startsWith('data:')) continue;
+      const d = l.slice(5).trim(); if (d === '[DONE]') continue;
+      let j; try { j = JSON.parse(d); } catch { continue; }
+      if (j.usbrain_error) throw new Error(j.usbrain_error);
+      if (j.usbrain_result) { if (!j.usbrain_result.ok) throw new Error(j.usbrain_result.text || j.usbrain_result.subtype); continue; }
+      const c = j.choices?.[0]?.delta?.content; if (c) on(c);
+    }
+  }
+}
+// Hace la pregunta a un modelo cualquiera (local, online o Claude) y devuelve la respuesta en streaming
+function askModel(id, hist, sys) {
+  const kind = kindOf(id), signal = ctrl.signal, h = { 'Content-Type': 'application/json' };
+  if (kind === 'cli') {   // Claude: sesión nueva con la conversación como texto
+    const prev = hist.slice(0, -1).map(m => (m.role === 'user' ? 'Usuario: ' : 'Asistente: ') + (typeof m.content === 'string' ? m.content : m.content.map(x => x.text || '').join(''))).join('\n\n');
+    const last = hist.at(-1), lastText = typeof last.content === 'string' ? last.content : last.content.map(x => x.text || '').join('');
+    return fetch('/api/cli/chat', { method: 'POST', signal, headers: h, body: JSON.stringify({ model: id, prompt: (prev ? 'Conversación previa:\n\n' + prev + '\n\n---\nMensaje actual:\n' : '') + lastText,
+      session: crypto.randomUUID(), resume: false, system: [sys, 'Responde siempre en castellano.'].filter(Boolean).join('\n\n'), effort: $('#effort').value, project: '', mode: 'plan' }) });
+  }
+  const messages = [...(sys ? [{ role: 'system', content: sys }] : []), ...hist,
+    ...(kind === 'local' && !$('#think').checked && THINKERS.test(id) ? [{ role: 'assistant', content: '<think>\n\n</think>\n\n' }] : [])];
+  return fetch(kind === 'online' ? '/api/online/chat?id=' + encodeURIComponent(id) : K + '/v1/chat/completions',
+    { method: 'POST', signal, headers: h, body: JSON.stringify({ messages, stream: true, max_tokens: 4096 }) });
+}
+// Pregunta a los dos modelos a la vez y los muestra en dos columnas
+async function compareReply(bId) {
+  const sum = summaryText();
+  const sys = [systemMsg(cur.profile)[0]?.content, sum ? 'Resumen de la conversación anterior (se compactó para ahorrar memoria):\n' + sum : ''].filter(Boolean).join('\n\n');
+  const hist = activeMsgs(cur.messages).map(toApi);
+  const aId = online ? loaded : (localLoadedId || loaded);
+  const msg = { role: 'assistant', content: '', compare: { a: { id: aId, name: nameOf(aId), content: '' }, b: { id: bId, name: nameOf(bId), content: '' }, pick: 'a' } };
+  cur.messages.push(msg); render();
+  const run = async side => {
+    const c = msg.compare[side];
+    try { await readStream(await askModel(c.id, hist, sys), t => { c.content += t; updateLast(); }); }
+    catch (e) { if (e.name !== 'AbortError') c.content += '\n\n⛔ ' + (/Failed to fetch|NetworkError/i.test(e.message) ? 'Este modelo no ha respondido.' : e.message); }
+    finally { c.content = c.content.replace(/^[\s\S]*<\/think>/, '').trim(); c.done = true; updateLast(); }
+  };
+  await Promise.all([run('a'), run('b')]);
+  msg.content = msg.compare.a.content;   // a la conversación pasa la primera; con "Seguir con esta" se cambia
+  return msg;
+}
+// Las dos columnas de una comparación, con "Seguir con esta"
+function compareHtml(m) {
+  return '<div class="cmp">' + ['a', 'b'].map(s => {
+    const c = m.compare[s], on = m.compare.pick === s;
+    return `<div class="cmpcol${on ? ' picked' : ''}"><div class="via">${kindOf(c.id) === 'cli' ? '🧩' : kindOf(c.id) === 'online' ? '☁️' : '💾'} ${esc(c.name)}${on && c.done ? ' · ✓ sigue en la conversación' : ''}</div>`
+      + (c.content.trim() ? md(c.content.replace(/^[\s\S]*<\/think>/, '').trimStart()) : '<span class="act">⏳ Escribiendo…</span>')
+      + (c.done && !on && m.compare.a.done && m.compare.b.done ? `<div class="row"><button data-pick="${s}">✓ Seguir con esta</button></div>` : '') + '</div>';
+  }).join('') + '</div>';
+}
+// Elegir qué respuesta sigue en la conversación
+$('#msgs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-pick]'); if (!b || ctrl) return;
+  const m = cur.messages[+b.closest('[data-i]').dataset.i];
+  m.compare.pick = b.dataset.pick; m.content = m.compare[b.dataset.pick].content;
+  render(); await saveChat();
+});
+
+
+// --- Ajustes: se guardan en el pendrive (config.json) y se aplican al momento ---
+let settings = { rememberModel: true, autoLoad: false, rememberProfile: true, lastModel: '', lastProfile: '', think: false, voice: 'Laura', rate: 1.05, font: 'normal' }, autoLoaded = false;
+// Aplica los ajustes que se ven (tamaño de letra)
+function applySettings() { document.documentElement.dataset.font = settings.font; }
+// Carga los ajustes del servidor
+async function loadSettings() { try { settings = await api('/api/settings'); } catch {} applySettings(); }
+// Guarda uno o varios ajustes
+async function saveSettings(patch) {
+  Object.assign(settings, patch); applySettings();
+  try { settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }); } catch (e) { toast('No se han podido guardar los ajustes: ' + e.message, 'error'); }
+}
+// Rellena la ventana de ajustes con los valores actuales
+function fillSettings() {
+  document.querySelectorAll('#setDlg [data-set]').forEach(el => { const v = settings[el.dataset.set]; if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); });
+  const vs = speechSynthesis.getVoices().filter(v => v.localService && /^es/i.test(v.lang));
+  $('#setVoice').innerHTML = vs.map(v => { const n = v.name.replace(/^Microsoft /, '').replace(/ - .*$/, ''); return `<option value="${esc(n)}">${esc(n)}</option>`; }).join('') || '<option value="">(no hay voces en español en este PC)</option>';
+  $('#setVoice').value = settings.voice;
+  $('#setRateV').textContent = (+settings.rate).toFixed(2).replace('.', ',') + '×';
+  $('#setDlg [data-set="autoLoad"]').disabled = !settings.rememberModel;
+}
+// Cualquier cambio en la ventana de ajustes se guarda al momento
+$('#setDlg').addEventListener('change', e => {
+  const el = e.target.closest('[data-set]'); if (!el) return;
+  const k = el.dataset.set; let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (['ctx', 'gpu', 'rate'].includes(k)) v = +v;
+  saveSettings({ [k]: v }).then(fillSettings);
+  if ((k === 'ctx' || k === 'gpu') && state === 'ready' && !online) toast('Se aplicará la próxima vez que pulses "Levantar".', 'info');
+});
+$('#setRate').oninput = () => $('#setRateV').textContent = (+$('#setRate').value).toFixed(2).replace('.', ',') + '×';
+// Abrir ajustes y activar el comando usbrain en las terminales
+$('#settingsBtn').onclick = () => {
+  fillSettings(); $('#setDlg').showModal();
+  api('/api/clipath').then(r => { $('#setCliPath').checked = r.on; $('#setCliPath').disabled = !r.exists; }).catch(() => {});
+};
+$('#setCliPath').onchange = async e => {
+  try {
+    const r = await api('/api/clipath', { method: 'PUT', body: JSON.stringify({ on: e.target.checked }) });
+    e.target.checked = r.on;
+    toast(r.on ? 'Listo: abre una terminal NUEVA en la carpeta de tu proyecto y escribe usbrain' : 'Quitado: el comando usbrain ya no estará en las terminales nuevas.', 'info');
+  } catch (err) { e.target.checked = !e.target.checked; toast('No se ha podido cambiar: ' + err.message, 'error'); }
+};
+$('#setClose').onclick = () => $('#setDlg').close();
+// Copia de seguridad: el servidor abre la ventana de Windows para elegir dónde guardar o qué copia restaurar
+$('#backupBtn').onclick = async () => {
+  $('#backupSt').textContent = 'Elige dónde guardarla (la ventana puede salir detrás)…';
+  try {
+    const r = await api('/api/backup', { method: 'POST' });
+    $('#backupSt').textContent = r.cancelled ? '' : `✅ Copia guardada (${(r.size / 1048576).toLocaleString('es', { maximumFractionDigits: 1 })} MB): ${r.path}`;
+  } catch (e) { $('#backupSt').textContent = '⛔ ' + e.message; }
+};
+$('#restoreBtn').onclick = async () => {
+  if (!await ask('Restaurar una copia sustituye tus chats, perfiles, plantillas, proyectos y ajustes por los de la copia (los que no estén en la copia se quedan). Antes se guarda automáticamente lo que tienes ahora en la carpeta "copias" del pendrive. ¿Seguir?', 'Restaurar')) return;
+  $('#backupSt').textContent = 'Elige la copia (la ventana puede salir detrás)…';
+  try {
+    const r = await api('/api/restore', { method: 'POST' });
+    if (r.cancelled) { $('#backupSt').textContent = ''; return; }
+    toast(`Copia restaurada: ${r.restored} archivos. Lo que tenías antes está en ${r.safety}`, 'info');
+    setTimeout(() => location.reload(), 1500);
+  } catch (e) { $('#backupSt').textContent = '⛔ ' + e.message; }
+};
+// Probar la voz elegida
+$('#setVoiceTry').onclick = () => {
+  stopSpeaking(); const v = pickVoice(); if (!v) return;
+  const u = new SpeechSynthesisUtterance('Hola, soy USBrain. Así sonarán las respuestas.'); u.voice = v; u.lang = v.lang; u.rate = +$('#setRate').value || settings.rate; speechSynthesis.speak(u);
+};
+// Recordar perfil y "Razonar"
+$('#prof').addEventListener('change', () => { if (settings.rememberProfile) saveSettings({ lastProfile: $('#prof').value }); });
+$('#think').addEventListener('change', () => { if (settings.rememberProfile) saveSettings({ think: $('#think').checked }); });
+
+// --- Acerca de USBrain: versión, componentes y novedades; comprobar el motor ---
+// Novedades que se ven en "Acerca de" (añadir una línea por cada función nueva)
+const NEWS = [
+  'Chat con modelos locales del pendrive: Gemma 4 (con visión) y Nemotron 3.5 Bolt, sin internet',
+  'Un solo selector para modelos del pendrive, carpetas del PC 📂, servicios online ☁️ y Claude Code 🧩',
+  'Buscador y descarga de modelos de Hugging Face ⬇️, con valoración para tu PC y comprobación de huella',
+  'Perfiles con tu estilo, plantillas 📝 y comparar dos modelos lado a lado 🔄',
+  'Proyectos: la IA lee tu carpeta y propone cambios que tú apruebas, con copia de cada archivo modificado',
+  'Archivos de contexto y notas USBRAIN.md, escritas a mano o generadas por la IA',
+  'Adjuntar texto, código, Word, PDF e imágenes 📎',
+  'Crear imágenes con Pollinations 🎨 y revisarlas con Gemma',
+  'Medidor de memoria 🧠 y compactar el chat 🗜️',
+  'Buscar en el historial 🔍 y exportar chats a Markdown, Word y PDF 📤',
+  'Leer en voz alta 🔊 y dictado por voz con Whisper en tu PC 🎤',
+  'Agente de terminal usbrain ⌨️: como Claude Code pero con el modelo del pendrive (se activa en Ajustes)',
+  'Ajustes ⚙, copia de seguridad 💾, manual ❓ (F1) y esta ventana ℹ️',
+  'Comparativas y rankings de modelos 📊 en la ventana de descargas ⬇️'
+];
+// Compara dos versiones "1.2.3": negativo, 0 o positivo
+const cmpVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+// Abre "Acerca de" con los componentes y las novedades
+async function openAbout() {
+  const a = await api('/api/about');
+  $('#aboutVer').textContent = a.version;
+  $('#aboutComp').innerHTML = [
+    ['Aplicación', 'USBrain ' + a.version],
+    ['Motor de los modelos locales', 'KoboldCpp ' + (a.kobold || '(versión desconocida)')],
+    ['Lector de PDF', 'pdf.js 6.5.438 (Mozilla)'],
+    ['Dictado', a.whisper ? 'Whisper (' + a.whisper + ')' : 'No instalado'],
+    ['Modelos en el pendrive', a.models.map(n => n.replace(/\.gguf$/i, '')).join(', ') || '(ninguno)'],
+    ['Espacio libre en el pendrive', GB(a.free)]
+  ].map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('');
+  $('#aboutNews').innerHTML = NEWS.map(n => `<li>${esc(n)}</li>`).join('');
+  $('#koboldSt').textContent = '';
+  $('#aboutDlg').showModal();
+}
+// Buscar una versión nueva del motor y actualizarlo
+$('#koboldCheck').onclick = async () => {
+  $('#koboldSt').textContent = 'Consultando…';
+  try {
+    const r = await api('/api/kobold/latest');
+    if (cmpVer(r.latest, r.current) <= 0) { $('#koboldSt').textContent = `✅ Estás al día: tienes la última versión (${r.current}).`; return; }
+    $('#koboldSt').innerHTML = `Hay una versión nueva: <b>${esc(r.latest)}</b> (tienes la ${esc(r.current)}, descarga de ${GB(r.size)}). <button id="koboldUpd" class="primary">Actualizar</button>`;
+    $('#koboldUpd').onclick = async () => {
+      try {
+        await api('/api/kobold/update', { method: 'POST' });
+        $('#koboldSt').textContent = 'Descargando… Verás el progreso en la cabecera. Al terminar se comprueba la huella y se cambia el motor (el anterior se guarda como koboldcpp.old.exe).';
+        hfWatch = true; hfTick();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+  } catch (e) { $('#koboldSt').textContent = '⛔ ' + e.message; }
+};
+$('#aboutBtn').onclick = openAbout;
+$('#aboutClose').onclick = () => $('#aboutDlg').close();
+
+// --- Perfiles: instrucciones + ejemplos que se envían como mensaje de sistema ---
+// Mensaje de sistema del perfil elegido (instrucciones y ejemplos), o nada
+function systemMsg(id) {
+  const p = profiles.find(p => p.id === id);
+  let s = '';
+  if (p) {
+    s = (p.instructions || '').trim();
+    if ((p.examples || '').trim()) s += '\n\nEjemplos de textos míos. Imita su estilo, tono y estructura, pero NO copies su contenido:\n\n' + p.examples.trim();
+  }
+  return s ? [{ role: 'system', content: s }] : [];
+}
+// Carga los perfiles en los dos selectores
+async function loadProfiles(keep) {
+  profiles = await api('/api/perfiles');
+  const opts = profiles.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const v = $('#prof').value;
+  $('#prof').innerHTML = '<option value="">(ninguno)</option>' + opts;
+  $('#prof').value = profiles.some(p => p.id === v) ? v : '';
+  $('#pSel').innerHTML = opts || '<option value="">(no hay perfiles)</option>';
+  if (keep) $('#pSel').value = keep;
+}
+// Rellena la ventana de perfiles con el perfil elegido
+function fillEditor() {
+  const p = profiles.find(p => p.id === $('#pSel').value) || { name: '', instructions: '', examples: '' };
+  $('#pName').value = p.name; $('#pInst').value = p.instructions; $('#pEx').value = p.examples; countTok();
+}
+function countTok() {   // ponytail: aproximación ~3 caracteres por token
+  const n = Math.round(($('#pInst').value.length + $('#pEx').value.length) / 3);
+  $('#tok').textContent = `≈ ${n} tokens de 8192 de memoria del chat` + (n > 3000 ? ' · demasiado largo, quita ejemplos' : '');
+  $('#tok').style.color = n > 3000 ? 'var(--warn)' : '';
+}
+// Botones de la ventana de perfiles
+$('#editProf').onclick = () => { $('#pSel').value = $('#prof').value || $('#pSel').value; fillEditor(); $('#dlg').showModal(); };
+$('#pSel').onchange = fillEditor;
+$('#pInst').oninput = $('#pEx').oninput = countTok;
+$('#pNew').onclick = () => { $('#pSel').value = ''; fillEditor(); $('#pName').focus(); };
+$('#pClose').onclick = () => $('#dlg').close();
+$('#pSave').onclick = async () => {
+  const name = $('#pName').value.trim();
+  if (!name) { toast('Ponle un nombre al perfil.'); return; }
+  const id = $('#pSel').value || Date.now().toString(36);
+  await api('/api/perfiles/' + id, { method: 'PUT', body: JSON.stringify({ id, name, instructions: $('#pInst').value, examples: $('#pEx').value }) });
+  await loadProfiles(id);
+};
+$('#pDel').onclick = async () => {
+  const id = $('#pSel').value; if (!id) return;
+  if (!await ask('¿Borrar el perfil "' + $('#pName').value + '"?')) return;
+  await api('/api/perfiles/' + id, { method: 'DELETE' });
+  await loadProfiles(); fillEditor();
+};
+
+// Arranque: pinta el chat vacío, carga historial, proyectos, ajustes y perfiles, y empieza a preguntar el estado cada 2 s
+render(); loadList(); loadProjects();
+loadSettings().then(async () => {
+  await loadProfiles();
+  if (settings.rememberProfile) { if (profiles.some(p => p.id === settings.lastProfile)) $('#prof').value = settings.lastProfile; $('#think').checked = !!settings.think; }
+  await poll(); setInterval(poll, 2000);
+});
+// Al cerrar la ventana, avisa al servidor para que se apague (si solo es una recarga, la siguiente peticion lo cancela)
+addEventListener('pagehide', () => navigator.sendBeacon('/api/bye'));
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[package]
+name = "usbrain"
+version = "1.0.0"
+edition = "2021"
+description = "USBrain CLI: agente de terminal con el modelo local del pendrive"
+
+[dependencies]
+ureq = { version = "2", default-features = false }   # solo HTTP a localhost: sin TLS, binario pequeno
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
