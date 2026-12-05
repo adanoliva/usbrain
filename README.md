@@ -1,4 +1,15 @@
-# USBrain · Personal AI Suite
+<p align="center">
+  <img src="app/logo.png" width="96" alt="Logo de USBrain">
+  <br>
+  <img src="app/wordmark.png" width="420" alt="USBrain · Personal AI Suite">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/modelos-locales%20(GGUF)-22c3ee" alt="Modelos locales GGUF">
+  <img src="https://img.shields.io/badge/sin%20instalar-portable-success" alt="Portable">
+  <img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT">
+</p>
 
 > **EN** · Portable personal AI suite on a USB stick: chat, documents and a terminal coding agent running local models (KoboldCpp) on Windows. No install, works offline.
 
@@ -20,6 +31,23 @@ Tu suite de IA personal en un pendrive. Funciona en **Windows 10/11 sin instalar
 - Pide permiso antes de cada cambio y guarda una copia de lo que modifica.
 - `usbrain -p "tarea"`: un encargo y sale. Sirve para que otro programa (por ejemplo, Claude Code) le delegue tareas sencillas.
 
+## Capturas
+
+<p align="center">
+  <img src="docs/app.jpg" width="800" alt="Ventana principal de USBrain">
+  <br><em>Ventana principal: modelos del pendrive, del PC y de Claude en el mismo selector</em>
+</p>
+
+<p align="center">
+  <img src="docs/descargas.jpg" width="800" alt="Buscador de modelos de Hugging Face">
+  <br><em>Descarga de modelos: te dice si cada uno cabe en tu gráfica, va en parte a la RAM o es demasiado grande</em>
+</p>
+
+<p align="center">
+  <img src="docs/cli.png" width="756" alt="Agente de terminal usbrain">
+  <br><em>Agente de terminal <code>usbrain</code></em>
+</p>
+
 ## Empezar
 
 1. Descarga **[KoboldCpp](https://github.com/LostRuins/koboldcpp/releases)** (probado con la 1.125.1, versión `nocuda` para Vulkan) y déjalo en la raíz del pendrive como `koboldcpp.exe`.
@@ -30,7 +58,7 @@ Para usar el agente de terminal, actívalo en Ajustes (añade `app\bin` al PATH)
 
 ## ¿Qué modelo uso?
 
-Depende de tu gráfica y tu RAM; la ventana de descargas te dice si cada modelo cabe. Como referencia, con una RX 570 de 8 GB y 28 GB de RAM:
+Depende de tu gráfica y tu RAM; la ventana de descargas te dice si cada modelo cabe. Como referencia, con una RX 570 de 8 GB y 32 GB de RAM:
 
 | Modelo | Tamaño | Velocidad | Para qué |
 |---|---|---|---|
@@ -53,6 +81,7 @@ app/
   vendor/          pdf.js (Mozilla, Apache-2.0)
   cli/             agente de terminal usbrain (Rust)
 desplegar.ps1      compila y copia todo a un pendrive
+docs/              capturas para este README
 ```
 
 No están en el repositorio (cada uno pone los suyos): `koboldcpp.exe`, los modelos y los datos del usuario (`config.json`, `chats\`, `proyectos\`…).
